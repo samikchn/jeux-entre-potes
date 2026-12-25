@@ -97,7 +97,55 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
 
 // ---------- Undercover ----------
 {
-  const { UC } = load("undercover/words.js", "undercover/engine.js");
+  const { UC, WORD_PAIRS } = load("undercover/words.js", "undercover/engine.js");
+  const check = (ok, msg) => { if (!ok) note("Undercover", msg); };
+  const group = (n) => Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "J" + i }));
+
+  // Mots : paires complètes, sans doublon, mots bien différents
+  const keys = WORD_PAIRS.map((p) => UC.pairKey(p.map(UC.normalize)));
+  check(new Set(keys).size === keys.length, "paire de mots en double : " + keys.filter((k, i) => keys.indexOf(k) !== i));
+  for (const p of WORD_PAIRS) {
+    check(p.length === 2 && p.every((w) => w && w.trim() === w && w.length <= 30), "paire invalide : " + p);
+    for (const [a, b] of [p, [p[1], p[0]]]) {
+      check(UC.isRightGuess({ civilWord: a, underWord: b }, a), "bonne réponse refusée : " + a);
+      check(!UC.isRightGuess({ civilWord: a, underWord: b }, b), "mot de l'Undercover accepté : " + a + " / " + b);
+    }
+  }
+
+  // Réponse de Mr. White : articles, accents, pluriel et petite faute acceptés
+  const guess = (g, civilWord = "Éclipse", underWord = "Aurore boréale") => UC.isRightGuess({ civilWord, underWord }, g);
+  for (const g of ["eclipse", "L'éclipse", "une eclipse", "Eclipses", "eclipce"]) check(guess(g), "réponse refusée : " + g);
+  for (const g of ["", "  ", "le", "aurore boréale", "ellipsoide"]) check(!guess(g), "réponse acceptée à tort : « " + g + " »");
+
+  // Mr. White : jamais 1er, et pas plus souvent 2e que les autres, à tous les tours
+  for (const np of [5, 6, 8, 10]) {
+    let first = 0, second = 0, same = 0, total = 0;
+    for (let i = 0; i < 3000; i++) {
+      const s = UC.newGame(group(np), { undercover: 1, white: 1 });
+      for (let r = 0; r < 2; r++) {
+        const at = s.order.findIndex((id) => UC.player(s, id).role === "white");
+        total++; first += at === 0; second += at === 1;
+        const before = s.order[0];
+        UC.nextRound(s);
+        same += s.order[0] === before;
+        check(new Set(s.order).size === np, "ordre de parole incomplet");
+      }
+    }
+    check(!first, "Mr. White parle en premier");
+    check(!same, "le même joueur ouvre deux tours de suite");
+    check(second / total < 0.7 / (np - 1), `Mr. White trop souvent 2e à ${np} joueurs`);
+    console.log(`Undercover : Mr. White 2e dans ${((second / total) * 100).toFixed(0)} % des tours à ${np} joueurs`);
+  }
+
+  // Pas deux fois les mêmes mots tant qu'il en reste
+  const seen = [];
+  for (let i = 0; i < WORD_PAIRS.length; i++) {
+    const s = UC.newGame(group(4), { undercover: 1, white: 0 }, seen);
+    seen.push(UC.pairKey([s.civilWord, s.underWord]));
+  }
+  check(new Set(seen).size === WORD_PAIRS.length, "mots répétés trop tôt");
+  check(UC.newGame(group(4), { undercover: 1, white: 0 }, seen).civilWord, "plus de mots quand tout est déjà sorti");
+
   let ended = 0, tried = 0;
   for (let n = 0; n < N * 3; n++) {
     const np = 3 + rnd(10), c = Math.random() < 0.5 ? UC.defaultCounts(np) : { undercover: rnd(4), white: rnd(2) };

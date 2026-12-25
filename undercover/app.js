@@ -415,8 +415,10 @@ const A = {
     const civil = S.settings.civil.trim();
     const under = S.settings.under.trim();
     if ((civil || under) && !(civil && under)) return toast("Remplis les deux mots, ou aucun.");
-    if (civil && civil.toLowerCase() === under.toLowerCase()) return toast("Les deux mots doivent être différents.");
-    S.game = UC.newGame(S.lobby, S.settings);
+    if (civil && UC.normalize(civil) === UC.normalize(under)) return toast("Les deux mots doivent être différents.");
+    const recent = recentPairs();
+    S.game = UC.newGame(S.lobby, S.settings, recent);
+    if (!civil) rememberPair(recent, S.game);
     if (S.mode === "local") {
       S.game.phase = "reveal";
       S.reveal = 0;
@@ -546,6 +548,21 @@ function readName() {
 
 function saveLocalNames() {
   localStorage.setItem("uc-local-names", JSON.stringify(S.lobby.map((p) => p.name)));
+}
+
+// Mots des dernières parties sur ce téléphone, pour ne pas retomber dessus.
+function recentPairs() {
+  try {
+    const list = JSON.parse(localStorage.getItem("uc-recent") || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberPair(recent, game) {
+  const list = [...recent, UC.pairKey([game.civilWord, game.underWord])];
+  localStorage.setItem("uc-recent", JSON.stringify(list.slice(-Math.floor(WORD_PAIRS.length * 0.75))));
 }
 
 // Remet la répartition conseillée quand le nombre de joueurs change.

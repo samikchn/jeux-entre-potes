@@ -13,7 +13,50 @@ const UC = (() => {
   }
 
   function normalize(s) {
-    return (s || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return (s || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe");
+  }
+
+  // Forme comparable d'une réponse : sans article, ponctuation, espaces ni pluriel.
+  function simplify(s) {
+    return normalize(s)
+      .replace(/[’']/g, " ")
+      .replace(/^(les?|la|l|une?|des|du|d)\s+/, "")
+      .split(/[^a-z0-9]+/)
+      .map((w) => (w.length > 3 ? w.replace(/[sx]$/, "") : w))
+      .join("");
+  }
+
+  // Nombre de lettres à changer pour passer de a à b.
+  function distance(a, b) {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) {
+        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      row = next;
+    }
+    return row[b.length];
+  }
+
+  // Accepte une petite faute de frappe, mais jamais le mot de l'Undercover.
+  function isRightGuess(state, guess) {
+    const g = simplify(guess);
+    const word = simplify(state.civilWord);
+    if (!g) return false;
+    if (g === word) return true;
+    const typos = word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
+    const d = distance(g, word);
+    return d <= typos && d < distance(g, simplify(state.underWord));
+  }
+
+  const pairKey = (pair) => pair.slice().sort().join("|");
+
+  // Tire une paire qui n'est pas dans `recent` (clés des dernières parties).
+  function pickPair(recent) {
+    const fresh = WORD_PAIRS.filter((p) => !recent.includes(pairKey(p)));
+    const list = fresh.length ? fresh : WORD_PAIRS;
+    return shuffle(list[Math.floor(Math.random() * list.length)]);
   }
 
   function defaultCounts(n) {
@@ -29,14 +72,13 @@ const UC = (() => {
     return n >= 3 && undercover >= 0 && white >= 0 && undercover + white >= 1 && civils >= 2 && civils >= undercover + white;
   }
 
-  function newGame(players, settings) {
+  function newGame(players, settings, recent = []) {
     let civilWord, underWord;
     if (settings.civil && settings.under) {
       civilWord = settings.civil.trim();
       underWord = settings.under.trim();
     } else {
-      const pair = WORD_PAIRS[Math.floor(Math.random() * WORD_PAIRS.length)];
-      [civilWord, underWord] = Math.random() < 0.5 ? pair : [pair[1], pair[0]];
+      [civilWord, underWord] = pickPair(recent);
     }
 
     const roles = shuffle([
@@ -70,12 +112,23 @@ const UC = (() => {
     return state;
   }
 
-  // Ordre de parole aléatoire, Mr. White ne commence jamais.
+  // Ordre de parole aléatoire. Mr. White ne commence jamais, et parle rarement en 2e :
+  // il n'aurait qu'un seul indice pour bluffer. « Rarement » et pas « jamais », sinon
+  // le 2e joueur serait innocenté d'office. Le même joueur n'ouvre pas deux tours de suite.
   function speakingOrder(state) {
-    const alive = shuffle(state.players.filter((p) => p.alive));
-    const first = alive.findIndex((p) => p.role !== "white");
-    if (first > 0) alive.unshift(alive.splice(first, 1)[0]);
-    return alive.map((p) => p.id);
+    const alive = shuffle(alivePlayers(state));
+    const previous = state.order[0];
+    const starters = alive.filter((p) => p.role !== "white");
+    const first = starters.find((p) => p.id !== previous) || starters[0] || alive[0];
+    const rest = shuffle(alive.filter((p) => p !== first));
+    if (rest.length > 2 && rest[0].role === "white" && Math.random() < 0.5) {
+      const others = rest.map((_, i) => i).filter((i) => rest[i].role !== "white");
+      if (others.length) {
+        const j = others[Math.floor(Math.random() * others.length)];
+        [rest[0], rest[j]] = [rest[j], rest[0]];
+      }
+    }
+    return [first, ...rest].map((p) => p.id);
   }
 
   const player = (state, id) => state.players.find((p) => p.id === id);
@@ -108,6 +161,7 @@ const UC = (() => {
     Object.values(state.votes).forEach((id) => (count[id] = (count[id] || 0) + 1));
     const max = Math.max(0, ...Object.values(count));
     if (max === 0) return;
+    state.message = "";
     const top = Object.keys(count).filter((id) => count[id] === max);
     if (top.length > 1 && state.tieCount === 0) {
       state.tieCount = 1;
@@ -137,7 +191,7 @@ const UC = (() => {
   function submitWhiteGuess(state, guess) {
     if (state.phase !== "guess") return;
     state.whiteGuess = guess;
-    if (normalize(guess) === normalize(state.civilWord)) {
+    if (isRightGuess(state, guess)) {
       state.winner = "white";
       state.phase = "end";
     } else {
@@ -170,7 +224,7 @@ const UC = (() => {
   };
 
   return {
-    ROLE_LABEL, WINNER_LABEL, shuffle, defaultCounts, countsValid, newGame, player, alivePlayers,
+    ROLE_LABEL, WINNER_LABEL, shuffle, normalize, pairKey, isRightGuess, defaultCounts, countsValid, newGame, player, alivePlayers,
     startVote, castVote, allVoted, resolveVote, eliminate, submitWhiteGuess, nextRound,
   };
 })();

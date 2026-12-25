@@ -14,6 +14,8 @@ Le site est publié avec GitHub Pages : https://samikchn.github.io/jeux-entre-po
 - **Undercover** : ils ont un mot proche, sans savoir qu'ils sont Undercover.
 - **Mr. White** : il n'a pas de mot. S'il est éliminé, il peut gagner en devinant le mot des Civils.
 
+Mr. White ne parle jamais en premier, et rarement en deuxième. Une petite faute de frappe dans sa réponse est acceptée. Les mots des dernières parties ne ressortent pas.
+
 Chacun donne un indice à l'oral à son tour, puis on vote pour éliminer quelqu'un.
 Les Civils gagnent quand tous les infiltrés sont éliminés ; les infiltrés gagnent s'il ne reste qu'un Civil.
 
