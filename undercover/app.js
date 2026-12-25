@@ -57,7 +57,7 @@ function render() {
 
   app.innerHTML = view();
   // N'anime l'apparition que lors d'un changement d'écran, pas à chaque mise à jour réseau.
-  const screen = [S.mode, S.game?.phase, S.game?.round, S.reveal, !!S.game].join("|");
+  const screen = [lang, S.mode, S.game?.phase, S.game?.round, S.reveal, !!S.game].join("|");
   app.classList.toggle("no-anim", screen === render.last);
   render.last = screen;
 
@@ -70,23 +70,26 @@ function render() {
 
 function view() {
   if (!S.mode) return homeView();
-  const warn = S.hostGone ? `<div class="alert">⚠️ L'hôte s'est déconnecté. La partie reprendra dès qu'il revient.</div>` : "";
+  const warn = S.hostGone ? `<div class="alert">⚠️ ${tr("L'hôte s'est déconnecté. La partie reprendra dès qu'il revient.")}</div>` : "";
   if (S.mode === "player" && !S.hostId) {
-    return card(`<p class="center">Connexion au salon <b>${esc(S.code)}</b>…</p>${S.status ? `<p class="muted center">${esc(S.status)}</p>` : ""}`) + leaveButton();
+    return card(`<p class="center">${tr("Connexion au salon {0}…", `<b>${esc(S.code)}</b>`)}</p>${S.status ? `<p class="muted center">${esc(S.status)}</p>` : ""}`) + leaveButton();
   }
   if (!S.game) return warn + lobbyView();
   if (S.mode !== "local" && !UC.player(S.game, S.me)) {
-    return warn + card(`<p class="center">Une partie est en cours dans le salon <b>${esc(S.code)}</b>.<br>Tu joueras à la prochaine !</p>`) + leaveButton();
+    return warn + card(`<p class="center">${tr("Une partie est en cours dans le salon {0}.<br>Tu joueras à la prochaine !", `<b>${esc(S.code)}</b>`)}</p>`) + leaveButton();
   }
   const views = { reveal: revealView, play: playView, vote: voteView, guess: guessView, result: resultView, end: endView };
   return warn + views[S.game.phase]();
 }
 
+// Message du moteur : { text, args } à traduire.
+const messageText = (m) => (m && m.text ? tr(m.text, ...m.args) : String(m || ""));
+
 const card = (html) => `<div class="card">${html}</div>`;
 const isAdmin = () => S.mode !== "player";
-const leaveButton = () => `<button class="ghost" onclick="A.leave()">Quitter</button>`;
+const leaveButton = () => `<button class="ghost" onclick="A.leave()">${tr("Quitter")}</button>`;
 const phase = (label) => `<div class="phase-wrap"><span class="phase">${label}</span></div>`;
-const roleTag = (role) => `<span class="tag ${role}">${ROLE_ICON[role]} ${UC.ROLE_LABEL[role]}</span>`;
+const roleTag = (role) => `<span class="tag ${role}">${ROLE_ICON[role]} ${tr(UC.ROLE_LABEL[role])}</span>`;
 
 function hue(name) {
   let h = 0;
@@ -103,34 +106,34 @@ function homeView() {
   return `
     <a class="card mode" onclick="A.startLocal()">
       <span class="emoji">📱</span>
-      <div><h2>Un seul téléphone</h2><p class="muted">On se le passe pour découvrir son mot, puis on joue à l'oral.</p></div>
+      <div><h2>${tr("Un seul téléphone")}</h2><p class="muted">${tr("On se le passe pour découvrir son mot, puis on joue à l'oral.")}</p></div>
     </a>
     ${card(`
       <div class="mode"><span class="emoji">👥</span>
-        <div><h2>Chacun son téléphone</h2><p class="muted">Un salon, un code, et chacun voit son mot sur son écran.</p></div>
+        <div><h2>${tr("Chacun son téléphone")}</h2><p class="muted">${tr("Un salon, un code, et chacun voit son mot sur son écran.")}</p></div>
       </div>
       ${online ? `
-        <input id="name" placeholder="Ton prénom" maxlength="20" value="${esc(S.name)}" style="margin-top:14px">
-        ${joinCode ? "" : `<button onclick="A.createRoom()">Créer un salon</button>`}
-        ${saved && !joinCode ? `<button class="secondary" onclick="A.createRoom(true)">Reprendre mon salon ${esc(saved.code)}</button>` : ""}
+        <input id="name" placeholder="${tr("Ton prénom")}" maxlength="20" value="${esc(S.name)}" style="margin-top:14px">
+        ${joinCode ? "" : `<button onclick="A.createRoom()">${tr("Créer un salon")}</button>`}
+        ${saved && !joinCode ? `<button class="secondary" onclick="A.createRoom(true)">${tr("Reprendre mon salon {0}", esc(saved.code))}</button>` : ""}
         <div class="row">
           <input id="joincode" placeholder="CODE" maxlength="4" style="text-transform:uppercase;letter-spacing:.2em" value="${esc(joinCode)}">
-          <button class="${joinCode ? "" : "secondary"}" onclick="A.joinRoom()">Rejoindre</button>
+          <button class="${joinCode ? "" : "secondary"}" onclick="A.joinRoom()">${tr("Rejoindre")}</button>
         </div>
-      ` : `<p class="muted">Mode en ligne pas encore configuré : renseigne Supabase dans <code>js/config.js</code>.</p>`}
+      ` : `<p class="muted">${tr("Mode en ligne pas encore configuré : renseigne Supabase dans <code>js/config.js</code>.")}</p>`}
       ${S.error ? `<p class="error">${esc(S.error)}</p>` : ""}
     `)}
     ${card(`
       <details id="rules">
-        <summary><b>📖 Les règles</b></summary>
-        <p>${roleTag("civil")} ont tous le même mot.</p>
-        <p>${roleTag("undercover")} ont un mot proche, sans savoir qu'ils sont Undercover.</p>
-        <p>${roleTag("white")} n'a pas de mot. S'il est éliminé, il gagne en devinant le mot des Civils.</p>
-        <p class="muted">À tour de rôle, chacun donne un indice sur son mot, puis on vote pour éliminer quelqu'un. Les Civils gagnent quand tous les infiltrés sont éliminés ; les infiltrés gagnent s'il ne reste qu'un Civil.</p>
+        <summary><b>📖 ${tr("Les règles")}</b></summary>
+        <p>${tr("{0} ont tous le même mot.", roleTag("civil"))}</p>
+        <p>${tr("{0} ont un mot proche, sans savoir qu'ils sont Undercover.", roleTag("undercover"))}</p>
+        <p>${tr("{0} n'a pas de mot. S'il est éliminé, il gagne en devinant le mot des Civils.", roleTag("white"))}</p>
+        <p class="muted">${tr("À tour de rôle, chacun donne un indice sur son mot, puis on vote pour éliminer quelqu'un. Les Civils gagnent quand tous les infiltrés sont éliminés ; les infiltrés gagnent s'il ne reste qu'un Civil.")}</p>
       </details>
     `)}
-    ${card(`<h2>Salons ouverts</h2>${Common.roomsView(S.rooms, { root: "../", game: "undercover" })}`)}
-    <p class="center"><a href="../" class="muted">← Tous les jeux</a></p>
+    ${card(`<h2>${tr("Salons ouverts")}</h2>${Common.roomsView(S.rooms, { root: "../", game: "undercover" })}`)}
+    <p class="center"><a href="../" class="muted">← ${tr("Tous les jeux")}</a></p>
   `;
 }
 
@@ -153,8 +156,8 @@ function rolesView() {
   const s = S.settings;
   const civils = Math.max(0, n - s.undercover - s.white);
   if (!isAdmin()) {
-    return card(`<h2>Rôles</h2><div class="row" style="flex-wrap:wrap">
-      <span class="tag civil">🙂 ${civils} Civils</span><span class="tag undercover">🕵️ ${s.undercover} Undercover</span><span class="tag white">👻 ${s.white} Mr. White</span>
+    return card(`<h2>${tr("Rôles")}</h2><div class="row" style="flex-wrap:wrap">
+      <span class="tag civil">🙂 ${civils} ${tr("Civils")}</span><span class="tag undercover">🕵️ ${s.undercover} Undercover</span><span class="tag white">👻 ${s.white} Mr. White</span>
     </div>`);
   }
   const stepper = (key, icon, label, hint) => `
@@ -166,36 +169,36 @@ function rolesView() {
       <button class="icon secondary" onclick="A.count('${key}',1)" ${canCount(key, 1) ? "" : "disabled"}>+</button>
     </div>`;
   return card(`
-    <h2>Rôles</h2>
-    ${stepper("undercover", "🕵️", "Undercover", "Un mot proche")}
-    ${stepper("white", "👻", "Mr. White", "Pas de mot")}
-    <div class="stepper"><span style="font-size:1.6rem">🙂</span><span class="label">Civils<small>Calculé automatiquement</small></span><b>${civils}</b></div>
-    ${n >= 3 ? `<p class="muted">Il faut au moins 2 Civils, et jamais moins de Civils que d'infiltrés.</p>` : ""}
+    <h2>${tr("Rôles")}</h2>
+    ${stepper("undercover", "🕵️", "Undercover", tr("Un mot proche"))}
+    ${stepper("white", "👻", "Mr. White", tr("Pas de mot"))}
+    <div class="stepper"><span style="font-size:1.6rem">🙂</span><span class="label">${tr("Civils")}<small>${tr("Calculé automatiquement")}</small></span><b>${civils}</b></div>
+    ${n >= 3 ? `<p class="muted">${tr("Il faut au moins 2 Civils, et jamais moins de Civils que d'infiltrés.")}</p>` : ""}
     <details id="custom">
-      <summary class="muted">✏️ Choisir nos propres mots (optionnel)</summary>
-      <input id="civil" placeholder="Mot des Civils" maxlength="30" oninput="S.settings.civil=this.value">
-      <input id="under" placeholder="Mot de l'Undercover" maxlength="30" oninput="S.settings.under=this.value">
-      <p class="muted">Laisse vide pour un mot tiré au hasard. Celui qui les tape connaît les mots 😄</p>
+      <summary class="muted">✏️ ${tr("Choisir nos propres mots (optionnel)")}</summary>
+      <input id="civil" placeholder="${tr("Mot des Civils")}" maxlength="30" oninput="S.settings.civil=this.value">
+      <input id="under" placeholder="${tr("Mot de l'Undercover")}" maxlength="30" oninput="S.settings.under=this.value">
+      <p class="muted">${tr("Laisse vide pour un mot tiré au hasard. Celui qui les tape connaît les mots 😄")}</p>
     </details>`);
 }
 
 function lobbyView() {
   const n = S.lobby.length;
   const canStart = UC.countsValid(n, S.settings.undercover, S.settings.white);
-  const startBtn = `<button onclick="A.start()" ${canStart ? "" : "disabled"}>🚀 Lancer la partie</button>
-    ${n < 3 ? `<p class="muted center">Il faut au moins 3 joueurs (${n}/3).</p>` : ""}`;
+  const startBtn = `<button onclick="A.start()" ${canStart ? "" : "disabled"}>🚀 ${tr("Lancer la partie")}</button>
+    ${n < 3 ? `<p class="muted center">${tr("Il faut au moins 3 joueurs ({0}/3).", n)}</p>` : ""}`;
 
   if (S.mode === "local") {
     return `
       ${card(`
-        <h2>Joueurs (${n})</h2>
+        <h2>${tr("Joueurs ({0})", n)}</h2>
         <ul class="players">${S.lobby.map((p, i) => `
           <li>${avatar(p.name)}<span class="name">${esc(p.name)}</span>
-          <button class="icon ghost" onclick="A.removeLocal(${i})" aria-label="Retirer">✕</button></li>`).join("")}
+          <button class="icon ghost" onclick="A.removeLocal(${i})" aria-label="${tr("Retirer")}">✕</button></li>`).join("")}
         </ul>
         <div class="row">
-          <input id="newname" placeholder="Prénom" maxlength="20" onkeydown="if(event.key==='Enter')A.addLocal()">
-          <button onclick="A.addLocal()">Ajouter</button>
+          <input id="newname" placeholder="${tr("Prénom")}" maxlength="20" onkeydown="if(event.key==='Enter')A.addLocal()">
+          <button onclick="A.addLocal()">${tr("Ajouter")}</button>
         </div>
       `)}
       ${rolesView()}
@@ -205,31 +208,31 @@ function lobbyView() {
 
   return `
     ${card(`
-      <p class="muted center" style="margin:0">Code du salon</p>
+      <p class="muted center" style="margin:0">${tr("Code du salon")}</p>
       <div class="code">${esc(S.code)}</div>
-      <button class="secondary" onclick="A.share()">🔗 Inviter des joueurs</button>
+      <button class="secondary" onclick="A.share()">🔗 ${tr("Inviter des joueurs")}</button>
     `)}
     ${card(`
-      <h2>Joueurs connectés (${n})</h2>
+      <h2>${tr("Joueurs connectés ({0})", n)}</h2>
       <ul class="players">${S.lobby.map((p) => `
-        <li>${avatar(p.name)}<span class="name">${esc(p.name)}${p.id === S.me ? " (toi)" : ""}</span>
-        ${p.id === S.hostId ? `<span class="tag host">👑 hôte</span>` : ""}</li>`).join("")}
+        <li>${avatar(p.name)}<span class="name">${esc(p.name)}${p.id === S.me ? " " + tr("(toi)") : ""}</span>
+        ${p.id === S.hostId ? `<span class="tag host">👑 ${tr("hôte")}</span>` : ""}</li>`).join("")}
       </ul>
     `)}
     ${rolesView()}
-    ${isAdmin() ? startBtn : `<p class="muted center">En attente du lancement par l'hôte…</p>`}
+    ${isAdmin() ? startBtn : `<p class="muted center">${tr("En attente du lancement par l'hôte…")}</p>`}
     ${leaveButton()}`;
 }
 
 // Carte à retourner pour voir son mot.
 function wordCard(p, shown, onclick) {
   const back = p.role === "white"
-    ? `<span class="big-emoji" style="font-size:3rem">👻</span><div class="word">Mr. White</div><p class="muted">Tu n'as pas de mot : écoute et bluffe !</p>`
-    : `<span class="label">Ton mot</span><div class="word">${esc(p.word)}</div>`;
+    ? `<span class="big-emoji" style="font-size:3rem">👻</span><div class="word">Mr. White</div><p class="muted">${tr("Tu n'as pas de mot : écoute et bluffe !")}</p>`
+    : `<span class="label">${tr("Ton mot")}</span><div class="word">${esc(p.word)}</div>`;
   return `
     <div class="flip ${shown ? "shown" : ""}" onclick="${onclick}">
       <div class="flip-inner">
-        <div class="face front"><span class="big-emoji">🤫</span><b>Touche pour voir ton mot</b><span class="muted">Cache bien l'écran</span></div>
+        <div class="face front"><span class="big-emoji">🤫</span><b>${tr("Touche pour voir ton mot")}</b><span class="muted">${tr("Cache bien l'écran")}</span></div>
         <div class="face back">${back}</div>
       </div>
     </div>`;
@@ -239,11 +242,11 @@ function revealView() {
   const g = S.game;
   const p = g.players[S.reveal];
   return `
-    ${phase(`Distribution · ${S.reveal + 1} / ${g.players.length}`)}
+    ${phase(`${tr("Distribution")} · ${S.reveal + 1} / ${g.players.length}`)}
     ${card(`
-      <div class="reveal">${avatar(p.name, true)}<p>Passe le téléphone à</p><div class="who">${esc(p.name)}</div></div>
+      <div class="reveal">${avatar(p.name, true)}<p>${tr("Passe le téléphone à")}</p><div class="who">${esc(p.name)}</div></div>
       ${wordCard(p, false, "this.classList.add('shown')")}
-      <button class="after-flip" onclick="A.nextReveal()">J'ai mémorisé, cacher ✓</button>
+      <button class="after-flip" onclick="A.nextReveal()">${tr("J'ai mémorisé, cacher ✓")}</button>
     `)}
     ${leaveButton()}`;
 }
@@ -261,32 +264,32 @@ function playersList(extra = () => "") {
 function playView() {
   const g = S.game;
   return `
-    ${phase(`Tour ${g.round} · Indices`)}
+    ${phase(tr("Tour {0} · Indices", g.round))}
     ${myWordCard()}
     ${card(`
-      <h2>🎤 Ordre de parole</h2>
-      <p class="muted">Chacun donne un indice sur son mot, à l'oral.</p>
+      <h2>🎤 ${tr("Ordre de parole")}</h2>
+      <p class="muted">${tr("Chacun donne un indice sur son mot, à l'oral.")}</p>
       <ul class="players">${g.order.map((id, i) => {
         const p = UC.player(g, id);
         return `<li class="${i === 0 ? "first" : ""}"><span class="num">${i + 1}</span>${avatar(p.name)}<span class="name">${esc(p.name)}</span></li>`;
       }).join("")}</ul>
     `)}
-    ${isAdmin() ? `<button onclick="A.act(UC.startVote)">🗳️ Passer au vote</button>` : `<p class="muted center">L'hôte lancera le vote.</p>`}
+    ${isAdmin() ? `<button onclick="A.act(UC.startVote)">🗳️ ${tr("Passer au vote")}</button>` : `<p class="muted center">${tr("L'hôte lancera le vote.")}</p>`}
     ${leaveButton()}`;
 }
 
 function voteView() {
   const g = S.game;
-  const msg = g.message ? `<div class="alert">${esc(g.message)}</div>` : "";
+  const msg = g.message ? `<div class="alert">${esc(messageText(g.message))}</div>` : "";
   const targets = UC.alivePlayers(g).filter((p) => !g.candidates || g.candidates.includes(p.id));
 
   if (S.mode === "local") {
     return `
-      ${phase(`Tour ${g.round} · Vote`)}
+      ${phase(tr("Tour {0} · Vote", g.round))}
       ${msg}
       ${card(`
-        <h2>🗳️ Qui est éliminé ?</h2>
-        <p class="muted">Votez à l'oral, puis touchez le joueur éliminé.</p>
+        <h2>🗳️ ${tr("Qui est éliminé ?")}</h2>
+        <p class="muted">${tr("Votez à l'oral, puis touchez le joueur éliminé.")}</p>
         <div class="grid">${targets.map((p) => `
           <button class="tile" onclick="A.eliminateLocal('${p.id}')">${avatar(p.name, true)}${esc(p.name)}</button>`).join("")}
         </div>
@@ -299,19 +302,19 @@ function voteView() {
   const total = UC.alivePlayers(g).length;
   const mine = g.votes[S.me];
   return `
-    ${phase(`Tour ${g.round} · Vote`)}
+    ${phase(tr("Tour {0} · Vote", g.round))}
     ${myWordCard()}
     ${msg}
     ${card(me.alive ? `
-      <h2>🗳️ Qui est l'intrus ?</h2>
+      <h2>🗳️ ${tr("Qui est l'intrus ?")}</h2>
       <div class="grid">${targets.filter((p) => p.id !== S.me).map((p) => `
         <button class="tile ${mine === p.id ? "selected" : ""}" onclick="A.vote('${p.id}')">${avatar(p.name, true)}${esc(p.name)}</button>`).join("")}
       </div>
-      <p class="muted center">${mine ? "Vote enregistré, tu peux encore changer." : "Touche un joueur pour voter."}</p>
-    ` : `<p class="center">Tu es éliminé, tu regardes les autres voter 👀</p>`)}
+      <p class="muted center">${mine ? tr("Vote enregistré, tu peux encore changer.") : tr("Touche un joueur pour voter.")}</p>
+    ` : `<p class="center">${tr("Tu es éliminé, tu regardes les autres voter 👀")}</p>`)}
     <div class="progress"><div style="width:${(voted / total) * 100}%"></div></div>
-    <p class="muted center">${voted} / ${total} votes</p>
-    ${isAdmin() ? `<button class="secondary" onclick="A.act(UC.resolveVote)" ${voted ? "" : "disabled"}>Dépouiller maintenant</button>` : ""}
+    <p class="muted center">${tr("{0} / {1} votes", voted, total)}</p>
+    ${isAdmin() ? `<button class="secondary" onclick="A.act(UC.resolveVote)" ${voted ? "" : "disabled"}>${tr("Dépouiller maintenant")}</button>` : ""}
     ${leaveButton()}`;
 }
 
@@ -320,16 +323,16 @@ function guessView() {
   const white = UC.player(g, g.eliminated);
   const canGuess = S.mode === "local" || white.id === S.me;
   return `
-    ${phase("Dernière chance")}
+    ${phase(tr("Dernière chance"))}
     ${card(`
-      <div class="reveal">${avatar(white.name, true)}<div class="who">${esc(white.name)}</div><p>était ${roleTag("white")}</p></div>
+      <div class="reveal">${avatar(white.name, true)}<div class="who">${esc(white.name)}</div><p>${tr("était {0}", roleTag("white"))}</p></div>
       ${canGuess ? `
-        <p class="center">${S.mode === "local" ? esc(white.name) + ", d" : "D"}evine le mot des Civils pour gagner !</p>
-        <input id="guess" placeholder="Le mot des Civils" maxlength="30" onkeydown="if(event.key==='Enter')A.guess()">
-        <button onclick="A.guess()">Valider</button>
-      ` : `<p class="muted center">Il tente de deviner le mot des Civils…</p>`}
+        <p class="center">${S.mode === "local" ? tr("{0}, devine le mot des Civils pour gagner !", esc(white.name)) : tr("Devine le mot des Civils pour gagner !")}</p>
+        <input id="guess" placeholder="${tr("Le mot des Civils")}" maxlength="30" onkeydown="if(event.key==='Enter')A.guess()">
+        <button onclick="A.guess()">${tr("Valider")}</button>
+      ` : `<p class="muted center">${tr("Il tente de deviner le mot des Civils…")}</p>`}
     `)}
-    ${isAdmin() && !canGuess ? `<button class="secondary" onclick="A.act((g) => UC.submitWhiteGuess(g, ''))">Passer (Mr. White ne répond pas)</button>` : ""}
+    ${isAdmin() && !canGuess ? `<button class="secondary" onclick="A.act((g) => UC.submitWhiteGuess(g, ''))">${tr("Passer (Mr. White ne répond pas)")}</button>` : ""}
     ${leaveButton()}`;
 }
 
@@ -337,20 +340,20 @@ function eliminationView() {
   const g = S.game;
   const p = UC.player(g, g.eliminated);
   if (!p) return "";
-  let html = `<div class="reveal">${avatar(p.name, true)}<div class="who">${esc(p.name)}</div><p>est éliminé, c'était ${roleTag(p.role)}</p></div>`;
+  let html = `<div class="reveal">${avatar(p.name, true)}<div class="who">${esc(p.name)}</div><p>${tr("est éliminé, c'était {0}", roleTag(p.role))}</p></div>`;
   if (g.whiteGuess !== null) {
-    html += `<p class="muted center">Mr. White a proposé « ${esc(g.whiteGuess || "…")} »${g.winner === "white" ? " : bonne réponse !" : " : raté."}</p>`;
+    html += `<p class="muted center">${tr(g.winner === "white" ? "Mr. White a proposé « {0} » : bonne réponse !" : "Mr. White a proposé « {0} » : raté.", esc(g.whiteGuess || "…"))}</p>`;
   }
-  if (g.message) html += `<p class="muted center">${esc(g.message)}</p>`;
+  if (g.message) html += `<p class="muted center">${esc(messageText(g.message))}</p>`;
   return html;
 }
 
 function resultView() {
   return `
-    ${phase(`Tour ${S.game.round} · Résultat`)}
+    ${phase(tr("Tour {0} · Résultat", S.game.round))}
     ${card(eliminationView())}
-    ${card(`<h2>Encore en jeu</h2>${playersList()}`)}
-    ${isAdmin() ? `<button onclick="A.act(UC.nextRound)">▶️ Tour suivant</button>` : `<p class="muted center">L'hôte lancera le tour suivant.</p>`}
+    ${card(`<h2>${tr("Encore en jeu")}</h2>${playersList()}`)}
+    ${isAdmin() ? `<button onclick="A.act(UC.nextRound)">▶️ ${tr("Tour suivant")}</button>` : `<p class="muted center">${tr("L'hôte lancera le tour suivant.")}</p>`}
     ${leaveButton()}`;
 }
 
@@ -359,22 +362,29 @@ function endView() {
   const emoji = { civils: "🎉", infiltres: "🕵️", white: "👻" }[g.winner];
   const title = { civils: "Les Civils gagnent !", infiltres: "Les infiltrés gagnent !", white: "Mr. White gagne !" }[g.winner];
   return `
-    <div class="banner ${g.winner}"><div class="emoji">${emoji}</div><h2>${title}</h2></div>
+    <div class="banner ${g.winner}"><div class="emoji">${emoji}</div><h2>${tr(title)}</h2></div>
     ${g.eliminated ? card(eliminationView()) : ""}
     ${card(`
       <div class="words">
-        <div><span class="muted">🙂 Civils</span><b>${esc(g.civilWord)}</b></div>
+        <div><span class="muted">🙂 ${tr("Civils")}</span><b>${esc(g.civilWord)}</b></div>
         <div><span class="muted">🕵️ Undercover</span><b>${esc(g.underWord)}</b></div>
       </div>
     `)}
-    ${card(`<h2>Les rôles</h2>${playersList((p) => roleTag(p.role))}`)}
-    ${isAdmin() ? `<button onclick="A.replay()">🔄 Rejouer</button>` : `<p class="muted center">L'hôte peut relancer une partie.</p>`}
+    ${card(`<h2>${tr("Les rôles")}</h2>${playersList((p) => roleTag(p.role))}`)}
+    ${isAdmin() ? `<button onclick="A.replay()">🔄 ${tr("Rejouer")}</button>` : `<p class="muted center">${tr("L'hôte peut relancer une partie.")}</p>`}
     ${leaveButton()}`;
 }
 
 // ---------- Actions ----------
 
 const A = {
+  // Change la langue de l'écran ; les mots suivent à la prochaine partie.
+  switchLang() {
+    setLang(lang === "en" ? "fr" : "en");
+    S.error = S.status = "";
+    render();
+  },
+
   startLocal() {
     S.mode = "local";
     S.lobby = JSON.parse(localStorage.getItem("uc-local-names") || "[]").map((name) => ({ id: newId(), name }));
@@ -387,7 +397,7 @@ const A = {
     const name = input.value.trim();
     if (!name) return;
     if (S.lobby.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
-      toast("Ce prénom est déjà pris.");
+      toast(tr("Ce prénom est déjà pris."));
       return;
     }
     S.lobby.push({ id: newId(), name });
@@ -414,10 +424,10 @@ const A = {
   start() {
     const civil = S.settings.civil.trim();
     const under = S.settings.under.trim();
-    if ((civil || under) && !(civil && under)) return toast("Remplis les deux mots, ou aucun.");
-    if (civil && UC.normalize(civil) === UC.normalize(under)) return toast("Les deux mots doivent être différents.");
+    if ((civil || under) && !(civil && under)) return toast(tr("Remplis les deux mots, ou aucun."));
+    if (civil && UC.normalize(civil) === UC.normalize(under)) return toast(tr("Les deux mots doivent être différents."));
     const recent = recentPairs();
-    S.game = UC.newGame(S.lobby, S.settings, recent);
+    S.game = UC.newGame(S.lobby, S.settings, recent, wordPairs());
     if (!civil) rememberPair(recent, S.game);
     if (S.mode === "local") {
       S.game.phase = "reveal";
@@ -452,7 +462,7 @@ const A = {
   },
 
   eliminateLocal(id) {
-    if (confirm("Éliminer " + UC.player(S.game, id).name + " ?")) act((g) => UC.eliminate(g, id));
+    if (confirm(tr("Éliminer {0} ?", UC.player(S.game, id).name))) act((g) => UC.eliminate(g, id));
   },
 
   vote(target) {
@@ -465,7 +475,7 @@ const A = {
     if (!guess) return;
     if (S.mode === "player") {
       send("guess", { id: S.me, guess });
-      toast("Réponse envoyée !");
+      toast(tr("Réponse envoyée !"));
     } else {
       act((g) => UC.submitWhiteGuess(g, guess));
     }
@@ -491,7 +501,7 @@ const A = {
     if (!readName()) return;
     const code = document.getElementById("joincode").value.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) {
-      S.error = "Le code fait 4 lettres.";
+      S.error = tr("Le code fait 4 lettres.");
       render();
       return;
     }
@@ -502,21 +512,21 @@ const A = {
     render();
     setTimeout(() => {
       if (S.mode === "player" && !S.hostId) {
-        S.status = "Toujours rien… Vérifie le code, ou que l'hôte a bien le salon ouvert.";
+        S.status = tr("Toujours rien… Vérifie le code, ou que l'hôte a bien le salon ouvert.");
         render();
       }
     }, 6000);
   },
 
   share() {
-    const link = location.origin + location.pathname + "?salon=" + S.code;
-    if (navigator.share) navigator.share({ title: "Undercover", text: "Rejoins ma partie d'Undercover !", url: link }).catch(() => {});
-    else navigator.clipboard.writeText(link).then(() => toast("Lien copié !"));
+    const link = location.origin + location.pathname + "?salon=" + S.code + (lang === "en" ? "&lang=en" : "");
+    if (navigator.share) navigator.share({ title: "Undercover", text: tr("Rejoins ma partie d'Undercover !"), url: link }).catch(() => {});
+    else navigator.clipboard.writeText(link).then(() => toast(tr("Lien copié !")));
   },
 
   // force : salon fermé à distance par son créateur (pas de confirmation).
   leave(force) {
-    if (!force && S.game && S.mode !== "player" && !confirm("Quitter la partie ?")) return;
+    if (!force && S.game && S.mode !== "player" && !confirm(tr("Quitter la partie ?"))) return;
     if (S.mode === "host") {
       localStorage.removeItem("uc-host");
       send("state", { closed: true });
@@ -536,7 +546,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 function readName() {
   const name = document.getElementById("name").value.trim();
   if (!name) {
-    S.error = "Entre ton prénom.";
+    S.error = tr("Entre ton prénom.");
     render();
     return false;
   }
@@ -550,10 +560,14 @@ function saveLocalNames() {
   localStorage.setItem("uc-local-names", JSON.stringify(S.lobby.map((p) => p.name)));
 }
 
+// Mots dans la langue de celui qui lance la partie.
+const wordPairs = () => (lang === "en" ? WORD_PAIRS_EN : WORD_PAIRS);
+const recentKey = () => (lang === "en" ? "uc-recent-en" : "uc-recent");
+
 // Mots des dernières parties sur ce téléphone, pour ne pas retomber dessus.
 function recentPairs() {
   try {
-    const list = JSON.parse(localStorage.getItem("uc-recent") || "[]");
+    const list = JSON.parse(localStorage.getItem(recentKey()) || "[]");
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
@@ -562,7 +576,7 @@ function recentPairs() {
 
 function rememberPair(recent, game) {
   const list = [...recent, UC.pairKey([game.civilWord, game.underWord])];
-  localStorage.setItem("uc-recent", JSON.stringify(list.slice(-Math.floor(WORD_PAIRS.length * 0.75))));
+  localStorage.setItem(recentKey(), JSON.stringify(list.slice(-Math.floor(wordPairs().length * 0.75))));
 }
 
 // Remet la répartition conseillée quand le nombre de joueurs change.
@@ -600,7 +614,7 @@ function connect() {
     .on("broadcast", { event: "state" }, ({ payload }) => {
       if (S.mode !== "player") return;
       if (payload.closed) {
-        toast("L'hôte a fermé le salon.");
+        toast(tr("L'hôte a fermé le salon."));
         return A.leave(true);
       }
       if (!payload.game) S.showWord = false;
@@ -635,7 +649,7 @@ function connect() {
     .subscribe((status) => {
       if (status === "SUBSCRIBED") channel.track({ name: S.name, at: Date.now() });
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        S.status = "Connexion impossible au serveur temps réel.";
+        S.status = tr("Connexion impossible au serveur temps réel.");
         render();
       }
     });
@@ -664,7 +678,7 @@ Common.watchRooms((rooms) => {
   if (!S.mode) render();
 });
 Common.onCloseRequest("undercover", () => (S.mode === "host" ? { code: S.code, hostId: S.me } : null), () => {
-  toast("Salon supprimé.");
+  toast(tr("Salon supprimé."));
   A.leave(true);
 });
 

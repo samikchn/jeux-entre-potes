@@ -20,7 +20,7 @@ const UC = (() => {
   function simplify(s) {
     return normalize(s)
       .replace(/[’']/g, " ")
-      .replace(/^(les?|la|l|une?|des|du|d)\s+/, "")
+      .replace(/^(les?|la|l|une?|des|du|d|the|an?)\s+/, "")
       .split(/[^a-z0-9]+/)
       .map((w) => (w.length > 3 ? w.replace(/[sx]$/, "") : w))
       .join("");
@@ -53,9 +53,9 @@ const UC = (() => {
   const pairKey = (pair) => pair.slice().sort().join("|");
 
   // Tire une paire qui n'est pas dans `recent` (clés des dernières parties).
-  function pickPair(recent) {
-    const fresh = WORD_PAIRS.filter((p) => !recent.includes(pairKey(p)));
-    const list = fresh.length ? fresh : WORD_PAIRS;
+  function pickPair(pairs, recent) {
+    const fresh = pairs.filter((p) => !recent.includes(pairKey(p)));
+    const list = fresh.length ? fresh : pairs;
     return shuffle(list[Math.floor(Math.random() * list.length)]);
   }
 
@@ -72,13 +72,13 @@ const UC = (() => {
     return n >= 3 && undercover >= 0 && white >= 0 && undercover + white >= 1 && civils >= 2 && civils >= undercover + white;
   }
 
-  function newGame(players, settings, recent = []) {
+  function newGame(players, settings, recent = [], pairs = WORD_PAIRS) {
     let civilWord, underWord;
     if (settings.civil && settings.under) {
       civilWord = settings.civil.trim();
       underWord = settings.under.trim();
     } else {
-      [civilWord, underWord] = pickPair(recent);
+      [civilWord, underWord] = pickPair(pairs, recent);
     }
 
     const roles = shuffle([
@@ -167,11 +167,11 @@ const UC = (() => {
       state.tieCount = 1;
       state.candidates = top;
       state.votes = {};
-      state.message = "Égalité ! Nouveau vote entre : " + top.map((id) => player(state, id).name).join(", ");
+      state.message = { text: "Égalité ! Nouveau vote entre : {0}", args: [top.map((id) => player(state, id).name).join(", ")] };
       return;
     }
     const chosen = top[Math.floor(Math.random() * top.length)];
-    if (top.length > 1) state.message = "Encore égalité : tirage au sort.";
+    if (top.length > 1) state.message = { text: "Encore égalité : tirage au sort.", args: [] };
     eliminate(state, chosen);
   }
 
@@ -217,14 +217,8 @@ const UC = (() => {
     state.phase = "play";
   }
 
-  const WINNER_LABEL = {
-    civils: "🎉 Les Civils gagnent !",
-    infiltres: "🕵️ Les infiltrés gagnent !",
-    white: "👻 Mr. White a deviné le mot et gagne !",
-  };
-
   return {
-    ROLE_LABEL, WINNER_LABEL, shuffle, normalize, pairKey, isRightGuess, defaultCounts, countsValid, newGame, player, alivePlayers,
+    ROLE_LABEL, shuffle, normalize, pairKey, isRightGuess, defaultCounts, countsValid, newGame, player, alivePlayers,
     startVote, castVote, allVoted, resolveVote, eliminate, submitWhiteGuess, nextRound,
   };
 })();

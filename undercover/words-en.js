@@ -1,0 +1,77 @@
+// Paires de mots de la version anglaise : ["word 1", "word 2"],
+// Same idea as words.js: most clues should fit both words, and neither should be obvious.
+const WORD_PAIRS_EN = [
+  // Feelings & personality
+  ["Jealousy", "Envy"], ["Shame", "Guilt"], ["Nostalgia", "Homesickness"], ["Pride", "Arrogance"],
+  ["Stress", "Stage fright"], ["Boredom", "Laziness"], ["Anger", "Grudge"], ["Courage", "Recklessness"],
+  ["Trust", "Naivety"], ["Surprise", "Disappointment"], ["Shyness", "Secrecy"], ["Patience", "Stubbornness"],
+  ["Ambition", "Greed"], ["Politeness", "Hypocrisy"], ["Charisma", "Charm"], ["Sarcasm", "Irony"],
+  ["Fear", "Disgust"], ["Hope", "Delusion"], ["Curiosity", "Nosiness"], ["Generosity", "Pity"],
+  ["Loneliness", "Freedom"], ["Honesty", "Rudeness"], ["Confidence", "Vanity"], ["Regret", "Remorse"],
+  // Relationships
+  ["Crush", "Ex"], ["Breakup", "Argument"], ["First date", "Job interview"], ["Engagement", "Wedding"],
+  ["Friend zone", "Rejection"], ["Flatmate", "Neighbour"], ["Best friend", "Brother"], ["Mother-in-law", "Boss"],
+  ["Compliment", "Flirting"], ["Secret", "Lie"], ["Promise", "Bet"], ["Betrayal", "Affair"],
+  ["Rumour", "Urban legend"], ["Excuse", "Alibi"], ["Advice", "Criticism"], ["Love at first sight", "Obsession"],
+  ["Valentine's Day", "Anniversary"], ["Houseguest", "Squatter"], ["Rival", "Enemy"], ["Joke", "Insult"],
+  ["Ghosting", "Blocking"], ["Situationship", "Friends with benefits"], ["Pickup line", "Sales pitch"], ["Wingman", "Matchmaker"],
+  // Everyday life
+  ["Awkward silence", "Small talk"], ["Hangover", "Jet lag"], ["Insomnia", "Nightmare"], ["Nap", "Lie-in"],
+  ["Moving house", "Renovation"], ["Dead battery", "No signal"], ["Traffic jam", "Queue"], ["Chores", "Homework"],
+  ["Diet", "Fasting"], ["Monday morning", "First day of school"], ["Coffee break", "Recess"], ["Voicemail", "Voice note"],
+  ["Password", "PIN code"], ["Spam", "Advert"], ["Notification", "Alarm"], ["Typo", "Slip of the tongue"],
+  ["Déjà vu", "Coincidence"], ["Hiccups", "Sneeze"], ["Giggles", "Crying"], ["Snoring", "Yawning"],
+  ["Sunburn", "Tan"], ["Cramp", "Pins and needles"], ["Tickle", "Itch"], ["Haircut", "Makeover"],
+  // Money, work & school
+  ["Tip", "Bribe"], ["Salary", "Pocket money"], ["Rent", "Mortgage"], ["Fine", "Tax"],
+  ["Inheritance", "Lottery"], ["Sales", "Counterfeit"], ["Resigning", "Getting fired"], ["Internship", "Volunteering"],
+  ["Meeting", "Presentation"], ["Strike", "Protest"], ["Working from home", "Sick leave"], ["Retirement", "Unemployment"],
+  ["Diploma", "Medal"], ["Cheating", "Teamwork"], ["Punishment", "Revenge"], ["School report", "Criminal record"],
+  ["Final exam", "Driving test"], ["Contract", "Oath"], ["Refund", "Discount"], ["Deadline", "Expiry date"],
+  // Parties, games & outings
+  ["Happy hour", "House party"], ["Stag do", "New Year's Eve"], ["Festival", "Nightclub"], ["Karaoke", "Pub quiz"],
+  ["Escape room", "Treasure hunt"], ["Truth or dare", "Never have I ever"], ["Werewolf", "Cluedo"], ["Casino", "Stock market"],
+  ["Poker", "Bluffing"], ["Paintball", "Laser tag"], ["Roller coaster", "Bungee jump"], ["Haunted house", "Ghost train"],
+  ["Circus", "Theme park"], ["Magic trick", "Scam"], ["Costume", "Uniform"], ["Bouncer", "Bodyguard"],
+  ["DJ", "Conductor"], ["Stand-up comedy", "Speech"], ["Picnic", "Barbecue"], ["Buffet", "Brunch"],
+  // Places
+  ["Waiting room", "Lift"], ["Attic", "Basement"], ["Corridor", "Tunnel"], ["Balcony", "Rooftop"],
+  ["Lighthouse", "Control tower"], ["Desert island", "Oasis"], ["Border", "Toll booth"], ["Petrol station", "Rest stop"],
+  ["Cemetery", "Church"], ["Ruins", "Building site"], ["Maze", "Catacombs"], ["Bunker", "Prison"],
+  ["Spa", "Sauna"], ["Changing room", "Fitting room"], ["Launderette", "Hair salon"], ["Courtroom", "Classroom"],
+  ["Embassy", "Town hall"], ["Zoo", "Aquarium"], ["Flea market", "Museum"], ["Mountain hut", "Youth hostel"],
+  ["Las Vegas", "Dubai"], ["Venice", "Amsterdam"], ["Iceland", "Norway"], ["Scotland", "Ireland"],
+  // People & jobs
+  ["Spy", "Detective"], ["Fortune teller", "Therapist"], ["Dentist", "Tattoo artist"], ["Influencer", "Salesman"],
+  ["Paparazzi", "Stalker"], ["Hostage", "Prisoner"], ["Witness", "Accomplice"], ["Burglar", "Hacker"],
+  ["Mobster", "Politician"], ["Dictator", "Cult leader"], ["Clone", "Twin"], ["Robot", "Puppet"],
+  ["Guardian angel", "Lucky star"], ["Ghost", "Imaginary friend"], ["Superhero", "Firefighter"], ["Mercenary", "Pirate"],
+  ["Referee", "Judge"], ["Coach", "Teacher"], ["Understudy", "Substitute"], ["Stuntman", "Acrobat"],
+  ["Babysitter", "Grandmother"], ["Waiter", "Flight attendant"], ["Critic", "Jury"], ["Tourist", "Explorer"],
+  // Less obvious objects
+  ["Compass", "GPS"], ["Magnifying glass", "Binoculars"], ["Mask", "Balaclava"], ["Diary", "Autobiography"],
+  ["Will", "Farewell letter"], ["Hourglass", "Stopwatch"], ["Safe", "Piggy bank"], ["Amulet", "Lucky charm"],
+  ["Trophy", "Souvenir"], ["Wig", "Fake moustache"], ["Handcuffs", "Bracelet"], ["Receipt", "Train ticket"],
+  ["Black box", "Security camera"], ["Smoke detector", "Lie detector"], ["Drone", "Kite"], ["Parachute", "Airbag"],
+  ["Crutches", "Wheelchair"], ["Plaster", "Sticky tape"], ["Magnet", "Glue"], ["Light switch", "Doorbell"],
+  ["Scarecrow", "Mannequin"], ["Telescope", "Microscope"], ["Rubber band", "Spring"], ["Fire extinguisher", "Pepper spray"],
+  // Food, hard mode
+  ["Mustard", "Wasabi"], ["Anchovy", "Olive"], ["Truffle", "Caviar"], ["Oyster", "Snail"],
+  ["Chewing gum", "Sweets"], ["Leftovers", "Frozen food"], ["Cinnamon", "Vanilla"], ["Herbal tea", "Cough syrup"],
+  ["Energy drink", "Espresso"], ["Gherkin", "Caper"], ["Crouton", "Cracker"], ["Coconut", "Pineapple"],
+  ["Blue cheese", "Goat cheese"], ["Risotto", "Porridge"], ["Marmite", "Peanut butter"], ["Haggis", "Black pudding"],
+  // Nature & science
+  ["Eclipse", "Northern lights"], ["Avalanche", "Tsunami"], ["Fog", "Smoke"], ["Heatwave", "Drought"],
+  ["Volcano", "Geyser"], ["Echo", "Reflection"], ["Mirage", "Hallucination"], ["Gravity", "Magnetism"],
+  ["Shooting star", "Fireworks"], ["Black hole", "Bermuda Triangle"], ["Virus", "Parasite"], ["Fossil", "Mummy"],
+  ["Hibernation", "Coma"], ["Chameleon", "Octopus"], ["Hyena", "Vulture"], ["Sloth", "Koala"],
+  ["Mosquito", "Leech"], ["Raven", "Bat"], ["Hedgehog", "Cactus"], ["Jellyfish", "Stinging nettle"],
+  // Culture, screens & ideas
+  ["Spoiler", "Trailer"], ["Remake", "Cover song"], ["Theme tune", "Chorus"], ["Meme", "Emoji"],
+  ["Podcast", "Audiobook"], ["Reality TV", "Documentary"], ["Fake news", "Conspiracy theory"], ["Artificial intelligence", "Search engine"],
+  ["Horoscope", "Weather forecast"], ["Superstition", "Religion"], ["Fate", "Luck"], ["Karma", "Justice"],
+  ["Heaven", "Utopia"], ["Apocalypse", "Blackout"], ["Time travel", "Reincarnation"], ["Immortality", "Fame"],
+  ["Fairy tale", "Myth"], ["Caricature", "Portrait"], ["Censorship", "State secret"], ["Revolution", "Coup"],
+  ["The Matrix", "Inception"], ["Squid Game", "The Hunger Games"], ["Breaking Bad", "Narcos"], ["Titanic", "Romeo and Juliet"],
+  ["Sherlock Holmes", "Batman"], ["Dracula", "Frankenstein"], ["Pokémon", "Digimon"], ["Survivor", "Love Island"],
+];

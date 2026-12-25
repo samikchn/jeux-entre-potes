@@ -19,6 +19,8 @@ Mr. White ne parle jamais en premier, et rarement en deuxième. Une petite faute
 Chacun donne un indice à l'oral à son tour, puis on vote pour éliminer quelqu'un.
 Les Civils gagnent quand tous les infiltrés sont éliminés ; les infiltrés gagnent s'il ne reste qu'un Civil.
 
+Le jeu existe en français et en **anglais** (bouton 🇬🇧 en haut de la page, ou lien direct `undercover/?lang=en`), avec une liste de mots pour chaque langue.
+
 Deux modes :
 
 - **Un seul téléphone** : on se le passe pour découvrir son mot, les votes se font à l'oral.
@@ -83,6 +85,8 @@ js/common.js          Outils partagés : affichage, salon en ligne (utilisé par
 undercover/
   index.html          Page du jeu
   words.js            Paires de mots (ajoutez-en !)
+  words-en.js         Paires de mots en anglais
+  lang.js             Choix de la langue et textes anglais
   engine.js           Règles du jeu, sans interface
   app.js              Interface + réseau
 empire/

@@ -97,19 +97,35 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
 
 // ---------- Undercover ----------
 {
-  const { UC, WORD_PAIRS } = load("undercover/words.js", "undercover/engine.js");
+  const { UC, WORD_PAIRS, WORD_PAIRS_EN } = load("undercover/words.js", "undercover/words-en.js", "undercover/engine.js");
   const check = (ok, msg) => { if (!ok) note("Undercover", msg); };
   const group = (n) => Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "J" + i }));
 
   // Mots : paires complètes, sans doublon, mots bien différents
-  const keys = WORD_PAIRS.map((p) => UC.pairKey(p.map(UC.normalize)));
+  for (const list of [WORD_PAIRS, WORD_PAIRS_EN]) {
+  const keys = list.map((p) => UC.pairKey(p.map(UC.normalize)));
   check(new Set(keys).size === keys.length, "paire de mots en double : " + keys.filter((k, i) => keys.indexOf(k) !== i));
-  for (const p of WORD_PAIRS) {
+  for (const p of list) {
     check(p.length === 2 && p.every((w) => w && w.trim() === w && w.length <= 30), "paire invalide : " + p);
     for (const [a, b] of [p, [p[1], p[0]]]) {
       check(UC.isRightGuess({ civilWord: a, underWord: b }, a), "bonne réponse refusée : " + a);
       check(!UC.isRightGuess({ civilWord: a, underWord: b }, b), "mot de l'Undercover accepté : " + a + " / " + b);
     }
+  }
+  }
+  check(UC.isRightGuess({ civilWord: "Eclipse", underWord: "Northern lights" }, "the eclipse"), "article anglais refusé");
+  const english = UC.newGame(group(4), { undercover: 1, white: 0 }, [], WORD_PAIRS_EN).civilWord;
+  check(WORD_PAIRS_EN.some((p) => p.includes(english)), "mots anglais non utilisés");
+
+  // Traduction : chaque texte de l'interface existe en anglais, avec les mêmes {0}, {1}…
+  {
+    const read = (f) => fs.readFileSync(path.join(root, "undercover", f), "utf8");
+    const EN = vm.runInNewContext("(" + read("lang.js").match(/const EN = (\{[\s\S]*?\n\});|const EN = (\{[\s\S]*?\r?\n\});/).slice(1).find(Boolean) + ")");
+    const used = [...read("app.js").matchAll(/\btr\("([^"]+)"/g), ...read("app.js").matchAll(/"([^"]*(?:gagne(?:nt)? !|bonne réponse !|raté\.))"/g), ...read("engine.js").matchAll(/text: "([^"]+)"/g)].map((m) => m[1]);
+    const marks = (s) => (s.match(/\{\d\}/g) || []).sort().join();
+    for (const k of new Set(used)) check(EN[k] && marks(EN[k]) === marks(k), "texte sans traduction : " + k);
+    for (const k of Object.keys(EN)) check(used.includes(k) || k === "Civil", "traduction inutilisée : " + k);
+    console.log(`Undercover : ${new Set(used).size} textes traduits, ${WORD_PAIRS_EN.length} paires anglaises`);
   }
 
   // Réponse de Mr. White : articles, accents, pluriel et petite faute acceptés

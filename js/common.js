@@ -146,6 +146,15 @@ const Common = (() => {
   // game : n'afficher que les salons de ce jeu (facultatif).
   // Mode « Gérer » : un bouton Supprimer sur tous les salons (pas seulement les siens), pour
   // faire le ménage entre potes.
+  const ROOM_TEXTS = {
+    none: "Aucun salon ouvert pour l'instant.", you: "(toi)", player: "joueur", players: "joueurs", playing: "partie en cours", waiting: "en attente",
+    join: "Rejoindre", remove: "Supprimer", done: "Terminer", manage: "Gérer les salons",
+    confirm: "Supprimer le salon {0} ? Les joueurs connectés seront déconnectés.", removed: "Salon supprimé.",
+  };
+  let tx = ROOM_TEXTS;
+  // Textes de la liste dans une autre langue (null : français).
+  const setRoomTexts = (texts) => (tx = { ...ROOM_TEXTS, ...texts });
+
   let managing = false;
   function toggleManage() {
     managing = !managing;
@@ -157,22 +166,22 @@ const Common = (() => {
     // de joueurs), pour que rien d'inattendu ne puisse se glisser dans la page.
     const list = rooms.filter((r) => Object.prototype.hasOwnProperty.call(GAMES, r.game) && /^[A-Z]{4}$/.test(r.code) && (!game || r.game === game))
       .map((r) => ({ ...r, players: Math.max(0, Math.floor(Number(r.players)) || 0) }));
-    if (!list.length) return `<p class="muted" style="margin:0">Aucun salon ouvert pour l'instant.</p>`;
+    if (!list.length) return `<p class="muted" style="margin:0">${tx.none}</p>`;
     const me = playerId();
     return list.map((r) => `
       <div class="room-row">
         <div class="room-tx"><b>${esc(GAMES[r.game].name)} · ${esc(r.code)}</b>
-          <small class="muted">${esc(r.host)}${r.hostId === me ? " (toi)" : ""} · ${r.players} joueur${r.players > 1 ? "s" : ""} · ${r.status === "playing" ? "partie en cours" : "en attente"}</small></div>
-        <a class="room-btn" href="${root}${GAMES[r.game].path}?salon=${encodeURIComponent(r.code)}">Rejoindre</a>
-        ${r.hostId === me || managing ? `<button class="room-btn danger" onclick="Common.askClose('${r.game}', '${esc(r.code)}')">Supprimer</button>` : ""}
+          <small class="muted">${esc(r.host)}${r.hostId === me ? " " + tx.you : ""} · ${r.players} ${r.players > 1 ? tx.players : tx.player} · ${r.status === "playing" ? tx.playing : tx.waiting}</small></div>
+        <a class="room-btn" href="${root}${GAMES[r.game].path}?salon=${encodeURIComponent(r.code)}">${tx.join}</a>
+        ${r.hostId === me || managing ? `<button class="room-btn danger" onclick="Common.askClose('${r.game}', '${esc(r.code)}')">${tx.remove}</button>` : ""}
       </div>`).join("") + `
-      <button class="room-manage" onclick="Common.toggleManage()">${managing ? "Terminer" : "Gérer les salons"}</button>`;
+      <button class="room-manage" onclick="Common.toggleManage()">${managing ? tx.done : tx.manage}</button>`;
   }
 
   function askClose(game, code) {
-    if (confirm(`Supprimer le salon ${code} ? Les joueurs connectés seront déconnectés.`)) {
+    if (confirm(tx.confirm.replace("{0}", code))) {
       closeRoom(game, code);
-      toast("Salon supprimé.");
+      toast(tx.removed);
     }
   }
 
@@ -246,6 +255,6 @@ const Common = (() => {
 
   return {
     playerId, esc, toast, avatar, render, randomCode, joinRoom, onlineConfigured, playbackAudio, micAudio, audioSessionType,
-    GAMES, announceRoom, watchRooms, closeRoom, askClose, onCloseRequest, roomsView, toggleManage,
+    GAMES, announceRoom, watchRooms, closeRoom, askClose, onCloseRequest, roomsView, setRoomTexts, toggleManage,
   };
 })();
