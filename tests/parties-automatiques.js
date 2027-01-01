@@ -194,6 +194,7 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   const asked = new Set();
   let total = 0;
   for (const t of THEMES) for (const s of t.subjects) {
+    check(!/[?!…]|^(le|la|les) |^l'/i.test(s.name), `« ${s.name} » se lit mal après « T'es chaud à combien en… »`);
     check(s.q.length === CH.LEVELS, `« ${s.name} » n'a pas ${CH.LEVELS} questions`);
     for (const [q, a] of s.q) {
       total++;

@@ -1,13 +1,14 @@
 // Questions de « T'es chaud ? ».
 // Un thème contient des sujets ; un sujet contient exactement 10 questions, de la plus facile
 // (niveau 1) à la plus dure (niveau 10). Chaque question : [question, réponse].
+// Le nom d'un sujet doit se lire après « T'es chaud à combien en… » : pas de question, pas d'article.
 // Pour en ajouter : copier un sujet, garder 10 questions, éviter ce qui change avec le temps
 // (records en cours, « actuel président »…). Le test tests/parties-automatiques.js vérifie le format.
 const THEMES = [
   {
     id: "culture", icon: "🧠", name: "Culture G",
     subjects: [
-      { name: "Combien il y en a ?", q: [
+      { name: "Chiffres à connaître", q: [
         ["Combien de jours compte une année bissextile ?", "366"],
         ["Combien de côtés a un hexagone ?", "6"],
         ["Combien de cartes dans un jeu classique, sans les jokers ?", "52"],
@@ -96,7 +97,7 @@ const THEMES = [
         ["Quel pays a un dragon blanc sur fond jaune et orange ?", "Le Bhoutan"],
         ["Quel pays a un fusil AK-47 sur son drapeau ?", "Le Mozambique"],
       ] },
-      { name: "La France", q: [
+      { name: "Géographie de la France", q: [
         ["Quel fleuve traverse Paris ?", "La Seine"],
         ["Quel est le plus haut sommet de France ?", "Le mont Blanc"],
         ["Quelle ville est surnommée la cité phocéenne ?", "Marseille"],
@@ -108,7 +109,7 @@ const THEMES = [
         ["Dans quel département d'outre-mer se trouve Mamoudzou ?", "Mayotte"],
         ["Comment s'appellent les habitants de Saint-Dié-des-Vosges ?", "Les Déodatiens"],
       ] },
-      { name: "Les extrêmes de la planète", q: [
+      { name: "Records de la planète", q: [
         ["Quelle est la plus haute montagne du monde ?", "L'Everest"],
         ["Quel est le plus grand pays du monde ?", "La Russie"],
         ["Quel est le plus grand océan ?", "Le Pacifique"],
@@ -137,7 +138,7 @@ const THEMES = [
         ["Qui est le dernier roi à avoir régné en France ?", "Louis-Philippe"],
         ["Quel roi est mort en 1559 après une blessure en tournoi ?", "Henri II"],
       ] },
-      { name: "Le XXe siècle", q: [
+      { name: "Histoire du XXe siècle", q: [
         ["En quelle année se termine la Seconde Guerre mondiale ?", "1945"],
         ["Dans quelle ville un mur est-il tombé en 1989 ?", "Berlin"],
         ["Qui est le premier homme à avoir marché sur la Lune ?", "Neil Armstrong"],
@@ -178,7 +179,7 @@ const THEMES = [
   {
     id: "sciences", icon: "🔬", name: "Sciences",
     subjects: [
-      { name: "L'espace", q: [
+      { name: "Espace et planètes", q: [
         ["Quelle planète est surnommée la planète rouge ?", "Mars"],
         ["Quelle est l'étoile la plus proche de la Terre ?", "Le Soleil"],
         ["Quelle est la plus grosse planète du système solaire ?", "Jupiter"],
@@ -190,7 +191,7 @@ const THEMES = [
         ["Comment s'appelle la plus grande lune de Saturne ?", "Titan"],
         ["Sur quelle planète se trouve le volcan Olympus Mons ?", "Mars"],
       ] },
-      { name: "Le corps humain", q: [
+      { name: "Corps humain", q: [
         ["Quel organe pompe le sang ?", "Le cœur"],
         ["Dans quelle partie du corps se trouve l'iris ?", "L'œil"],
         ["Quel est l'os le plus long du corps ?", "Le fémur"],
@@ -255,7 +256,7 @@ const THEMES = [
         ["Le corbeau… ?", "Croasse"],
         ["Le chameau… ?", "Blatère"],
       ] },
-      { name: "Animaux hors normes", q: [
+      { name: "Records d'animaux", q: [
         ["Quel est l'animal le plus haut du monde ?", "La girafe"],
         ["Quel est l'animal terrestre le plus rapide ?", "Le guépard"],
         ["Quel est le plus gros animal du monde ?", "La baleine bleue"],
@@ -296,7 +297,7 @@ const THEMES = [
         ["Quel Français a marqué 13 buts à la Coupe du monde 1958 ?", "Just Fontaine"],
         ["Quel gardien a gagné le Ballon d'or en 1963 ?", "Lev Yachine"],
       ] },
-      { name: "Les Jeux", q: [
+      { name: "Jeux olympiques", q: [
         ["Combien d'anneaux sur le drapeau olympique ?", "5"],
         ["Quelle ville a accueilli les Jeux d'été 2024 ?", "Paris"],
         ["De quel pays viennent les Jeux antiques ?", "La Grèce"],
@@ -308,7 +309,7 @@ const THEMES = [
         ["Quelle ville a accueilli les premiers Jeux d'hiver, en 1924 ?", "Chamonix"],
         ["Dans quelle ville deux sprinteurs américains ont-ils levé le poing en 1968 ?", "Mexico"],
       ] },
-      { name: "Règles et chiffres", q: [
+      { name: "Règles des sports", q: [
         ["De quelle couleur est le carton qui exclut un footballeur ?", "Rouge"],
         ["Combien de joueurs de basket par équipe sur le terrain ?", "5"],
         ["Combien de joueurs par équipe au rugby à XV ?", "15"],
@@ -320,7 +321,7 @@ const THEMES = [
         ["Quel est le score maximum au bowling ?", "300"],
         ["Combien de joueurs dans l'eau par équipe au water-polo, gardien compris ?", "7"],
       ] },
-      { name: "Raquettes, vélos et moteurs", q: [
+      { name: "Tennis, cyclisme et course auto", q: [
         ["De quelle couleur est le maillot du leader du Tour de France ?", "Jaune"],
         ["Dans quelle ville se joue Roland-Garros ?", "Paris"],
         ["Quel Espagnol a gagné 14 fois Roland-Garros ?", "Rafael Nadal"],
@@ -450,7 +451,7 @@ const THEMES = [
         ["De quel pays vient Björk ?", "L'Islande"],
         ["Qui était le chanteur de Joy Division ?", "Ian Curtis"],
       ] },
-      { name: "Instruments et classique", q: [
+      { name: "Instruments et musique classique", q: [
         ["Quel instrument a des touches noires et blanches et des pédales ?", "Le piano"],
         ["Combien de cordes sur une guitare classique ?", "6"],
         ["Quelle note vient juste après sol ?", "La"],
@@ -544,7 +545,7 @@ const THEMES = [
         ["Quelle est la dernière console de salon de Sega ?", "La Dreamcast"],
         ["Quel studio polonais a créé les jeux « The Witcher » ?", "CD Projekt (Red)"],
       ] },
-      { name: "Le langage d'Internet", q: [
+      { name: "Langage d'Internet", q: [
         ["Que veut dire « lol » ?", "Laughing out loud (mort de rire)"],
         ["Que veut dire « ghoster » quelqu'un ?", "Ne plus lui répondre, disparaître sans explication"],
         ["Que veut dire « POV » ?", "Point of view (point de vue)"],
@@ -573,7 +574,7 @@ const THEMES = [
   {
     id: "francais", icon: "✍️", name: "Langue française",
     subjects: [
-      { name: "Expressions à finir", q: [
+      { name: "Expressions françaises", q: [
         ["« Avoir un chat dans la… »", "Gorge"],
         ["« Poser un… » (ne pas venir au rendez-vous)", "Lapin"],
         ["« Tomber dans les… » (s'évanouir)", "Pommes"],
@@ -585,7 +586,7 @@ const THEMES = [
         ["« Ménager la chèvre et le… »", "Chou"],
         ["« Tomber de Charybde en… »", "Scylla"],
       ] },
-      { name: "Orthographe (épelle à voix haute)", q: [
+      { name: "Orthographe", q: [
         ["Épelle « maintenant ».", "M-A-I-N-T-E-N-A-N-T"],
         ["Épelle « toujours ».", "T-O-U-J-O-U-R-S"],
         ["Épelle « cauchemar ».", "C-A-U-C-H-E-M-A-R (sans D)"],
@@ -609,7 +610,7 @@ const THEMES = [
         ["La femelle du sanglier ?", "La laie"],
         ["La femelle du lièvre ?", "La hase"],
       ] },
-      { name: "Le mot juste", q: [
+      { name: "Vocabulaire", q: [
         ["Quel spécialiste soigne les dents ?", "Le dentiste"],
         ["Comment appelle-t-on un animal qui mange de la viande ?", "Un carnivore"],
         ["Quel médecin soigne les enfants ?", "Le pédiatre"],
@@ -626,7 +627,7 @@ const THEMES = [
   {
     id: "soiree", icon: "🎉", name: "Spécial soirée",
     subjects: [
-      { name: "Citer vite (30 secondes)", q: [
+      { name: "Listes à citer en 30 secondes", q: [
         ["Cite 3 animaux de la ferme.", "Le groupe compte : il en faut 3"],
         ["Cite 4 marques de voitures.", "Le groupe compte : il en faut 4"],
         ["Cite 5 pays d'Europe.", "Le groupe compte : il en faut 5"],
@@ -650,7 +651,7 @@ const THEMES = [
         ["Dis dix fois, vite : « Panier, piano. »", "Réussi si rien n'accroche"],
         ["Dis dix fois, vite : « Pruneau cuit, pruneau cru. »", "Réussi si rien n'accroche"],
       ] },
-      { name: "Connaître tes potes", q: [
+      { name: "Connaissance de tes potes", q: [
         ["Quel est le prénom de la personne assise à ta droite ?", "C'est elle qui tranche"],
         ["Ferme les yeux : de quelle couleur est le haut de la personne à ta gauche ?", "Le groupe vérifie"],
         ["Quel est le nom de famille de la personne à ta gauche ?", "C'est elle qui tranche"],
