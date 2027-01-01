@@ -60,6 +60,7 @@ Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 1
 - **Déjà venus** : ceux qui ont joué restent proposés, avec leur avatar, sur le téléphone utilisé (rien n'est envoyé en ligne).
 - **Vol** (mode Classique, réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
 - **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
+- **Sur ordinateur** (à partir de 960 px de large) : même adresse, affichage en grand avec les scores à gauche, bouton « Plein écran » et clavier : chiffres pour miser (0 = 10), Entrée pour valider, ↓ pour se coucher ou sécher, ← raté, → réussi, F pour le plein écran.
 - « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.
 - 14 thèmes, 109 sujets, 1 090 questions, dans [`chaud/questions.js`](chaud/questions.js) (ajoutez-en : 10 questions par sujet, de la plus facile à la plus dure). Un sujet déjà tombé ne revient pas tant qu'il en reste.
 

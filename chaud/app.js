@@ -1,4 +1,4 @@
-// Interface de « T'es chaud ? » : un seul téléphone posé au milieu ou qu'on se passe.
+// Interface de « T'es chaud ? » : un seul téléphone posé au milieu ou qu'on se passe, ou un ordinateur en plein écran.
 // La partie est enregistrée sur le téléphone à chaque action : on peut fermer la page et reprendre.
 const { esc, toast } = Common;
 
@@ -144,11 +144,13 @@ function setupView() {
   const subjects = THEMES.filter((t) => S.settings.themes.includes(t.id)).reduce((s, t) => s + t.subjects.length, 0);
   const problem = blocker(), auction = S.settings.mode === "auction";
   return `
+    ${fullscreenButton()}
     <p class="center muted">Mise de 1 à 10 sur ce que tu crois savoir. Plus tu mises, plus la question pique.</p>
     ${saved ? card(`
       <h2>Partie en cours</h2>
       <p class="muted">Manche ${saved.round} · ${CH.ranking(saved).map((p) => `${esc(p.name)} ${signed(p.score)}`).join(", ")}</p>
-      <button onclick="A.resume()">Reprendre la partie</button>`) : ""}
+      <button onclick="A.resume()">Reprendre la partie</button>`, "saved") : ""}
+    <div class="setup"><div class="col-people">
     ${card(`
       <h2>Joueurs (${n})</h2>
       <ul class="players">${S.players.map((p, i) => `
@@ -164,6 +166,7 @@ function setupView() {
       ${n ? `<p class="muted" style="margin:8px 0 0">Touche un avatar pour le changer.</p>` : ""}
       ${peopleView()}`)}
     ${card(teamsCard())}
+    </div><div class="col-themes">
     ${card(`
       <div class="head"><h2>Thèmes (${chosen})</h2>
         <button class="link" onclick="A.allThemes()">${chosen === THEMES.length ? "Tout retirer" : "Tout choisir"}</button></div>
@@ -172,6 +175,7 @@ function setupView() {
         return `<button class="chip ${on ? "on" : ""}" aria-pressed="${on}" onclick="A.theme('${t.id}')">${t.icon} ${esc(t.name)}</button>`;
       }).join("")}</div>
       <p class="muted" style="margin:12px 0 0">${subjects * CH.LEVELS} questions dans cette sélection.</p>`)}
+    </div><div class="col-start">
     ${card(`
       <h2>Mode de jeu</h2>
       <div class="seg" role="group" aria-label="Mode de jeu">${[["auction", "Enchères"], ["classic", "Classique"]].map(([id, label]) => `
@@ -187,12 +191,14 @@ function setupView() {
       ${toggle("clock", "Chrono", `${CLOCK_SECONDS} secondes par question`)}`)}
     <button onclick="A.start()" ${problem ? "disabled" : ""}>Lancer la partie</button>
     ${problem ? `<p class="muted center">${problem}</p>` : ""}
+    </div><div class="col-rules">
     ${card(`<details id="rules"><summary><b>Les règles</b></summary>
       <p style="margin-top:8px">Un sujet tombe : « T'es chaud à combien en… Fromages ? ». Plus la mise est haute, plus la question est dure. Un pote la lit à voix haute et le groupe juge la réponse.</p>
       <p><b>Enchères :</b> le premier annonce de 1 à 10, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul. Réussi, il gagne sa mise ; raté, il la perd, et son score peut passer sous zéro. Sans les points négatifs (dans les réglages), il ne perd rien.</p>
       <p><b>Classique :</b> chacun choisit sa mise (pas deux fois la même) et répond à sa propre question. Réussi, il gagne sa mise ; raté, zéro. S'il sèche, un autre peut voler la question pour la moitié des points.</p>
       <p>En équipes, le tirage est fait au hasard. On peut ensuite déplacer ou échanger des joueurs à la main. Chaque équipe mise et répond ensemble, comme un seul joueur.</p>
       <p style="margin:0">Aux enchères, le meilleur score après la dernière manche gagne. En classique, la partie s'arrête à la fin de la manche où quelqu'un atteint l'objectif. En cas d'égalité, les premiers se départagent en mort subite.</p></details>`)}
+    </div></div>
     <p class="center"><a href="../">Tous les jeux</a></p>`;
 }
 
@@ -246,13 +252,22 @@ function gameView() {
   const g = S.game;
   if (g.phase === "end") return endView(g);
   const views = { bid: bidView, question: questionView, steal: stealView, answer: answerView, missed: answerView, recap: recapView };
-  return `
+  return `<div class="table">
     <div class="bar"><b>${g.tie ? "Mort subite" : `Manche ${g.round}${CH.isAuction(g) ? ` sur ${g.settings.rounds}` : ""}`}</b>
+      ${fullscreenButton()}
       <button class="secondary" onclick="A.undo()" ${S.before ? "" : "disabled"}>Annuler</button>
       <button class="secondary" onclick="A.quit()">Quitter</button></div>
     ${boardView(g)}
-    ${card(views[g.phase](g), "play")}`;
+    ${card(views[g.phase](g), "play")}</div>`;
 }
+
+// Touche du clavier qui actionne un bouton (voir l'écouteur tout en bas). Affichée seulement sur ordinateur.
+const KEYS = { Enter: "Entrée", ArrowLeft: "←", ArrowRight: "→", ArrowDown: "↓" };
+const key = (name) => `data-key="${name}" aria-keyshortcuts="${name}"`;
+const hint = (name) => `<kbd aria-hidden="true">${KEYS[name]}</kbd>`;
+
+const fullscreenButton = () => document.fullscreenEnabled
+  ? `<button class="secondary fullscreen" onclick="A.fullscreen()" ${key("f")}>${document.fullscreenElement ? "Réduire" : "Plein écran"}<kbd aria-hidden="true">F</kbd></button>` : "";
 
 const inTeams = (g) => !!g.players[0].members;
 const topic = (g, small = false) => `
@@ -269,25 +284,28 @@ function bidView(g) {
     ${leader ? `<p class="high">À battre : <span class="stake" style="--lv:${levelColor(high)}">${high}</span> par ${esc(leader.name)}</p>` : ""}
     <p class="turn">${face(p)} <span>${esc(p.name)}, ${ask}&nbsp;?</span></p>
     <div class="levels">${Array.from({ length: CH.LEVELS }, (_, i) => i + 1).map((n) => `
-      <button style="--lv:${levelColor(n)}" class="${c === n ? "sel" : ""}" aria-pressed="${c === n}" ${CH.taken(g, n) ? `disabled aria-label="${n}, ${auction ? "trop bas" : "déjà pris"}"` : ""} onclick="A.choose(${n})">${n}</button>`).join("")}</div>
+      <button ${key(n % 10)} style="--lv:${levelColor(n)}" class="${c === n ? "sel" : ""}" aria-pressed="${c === n}" ${CH.taken(g, n) ? `disabled aria-label="${n}, ${auction ? "trop bas" : "déjà pris"}"` : ""} onclick="A.choose(${n})">${n}</button>`).join("")}</div>
     <div class="scale"><span>Tranquille</span><span>Brûlant</span></div>
-    <button onclick="A.bid()" ${c ? "" : "disabled"}>${c ? `${leader ? "Monter à" : "Miser"} ${c}` : leader ? "Choisis plus haut" : "Choisis ta mise"}</button>
-    ${leader ? `<button class="secondary" onclick="A.fold()">Se coucher</button>` : ""}
-    ${Object.keys(g.bids).length ? "" : `<button class="ghost" onclick="A.skip()">Changer de sujet</button>`}`;
+    <div class="actions"><button ${key("Enter")} onclick="A.bid()" ${c ? "" : "disabled"}>${c ? `${leader ? "Monter à" : "Miser"} ${c}${hint("Enter")}` : leader ? "Choisis plus haut" : "Choisis ta mise"}</button>
+    ${leader ? `<button class="secondary" ${key("ArrowDown")} onclick="A.fold()">Se coucher${hint("ArrowDown")}</button>` : ""}
+    ${Object.keys(g.bids).length ? "" : `<button class="ghost" onclick="A.skip()">Changer de sujet</button>`}</div>`;
 }
+
+// Espaces insécables du français : pas de « ? » ni de « » » tout seul en début de ligne.
+const glue = (text) => text.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 
 const askLine = (g) => {
   const p = CH.current(g);
   return `<p class="turn">${face(p)} <span>Question à ${pts(g.bids[p.id])} pour ${esc(p.name)}</span></p>
     ${CH.isAuction(g) ? `<p class="muted">Réussi : +${g.bids[p.id]}. Raté : ${CH.losesStake(g) ? `−${g.bids[p.id]}` : 0}.</p>` : ""}
-    <p class="q">${esc(CH.question(g).q)}</p>`;
+    <p class="q">${glue(esc(CH.question(g).q))}</p>`;
 };
 
 function questionView(g) {
   return `${topic(g, true)}${askLine(g)}
     ${S.settings.clock ? `<div class="clock" id="clock" role="timer"><div class="progress"><div style="width:${(clockLeft() / CLOCK_SECONDS) * 100}%"></div></div><span>${clockLeft()} s</span></div>` : ""}
-    <button onclick="A.reveal()">Voir la réponse</button>
-    ${g.settings.steal ? `<button class="secondary" onclick="A.giveUp()">${inTeams(g) ? "On sèche" : "Je sèche"}</button>` : ""}`;
+    <div class="actions"><button ${key("Enter")} onclick="A.reveal()">Voir la réponse${hint("Enter")}</button>
+    ${g.settings.steal ? `<button class="secondary" ${key("ArrowDown")} onclick="A.giveUp()">${inTeams(g) ? "On sèche" : "Je sèche"}${hint("ArrowDown")}</button>` : ""}</div>`;
 }
 
 function stealView(g) {
@@ -303,41 +321,42 @@ function answerView(g) {
   const thief = g.thief && CH.player(g, g.thief);
   return `${topic(g, true)}${askLine(g)}
     <div class="answer"><small>Réponse</small><b>${esc(CH.question(g).a)}</b></div>
-    ${g.phase === "missed" ? `<button onclick="A.acknowledge()">Continuer</button>` : `
+    ${g.phase === "missed" ? `<div class="actions"><button ${key("Enter")} onclick="A.acknowledge()">Continuer${hint("Enter")}</button></div>` : `
       ${thief ? `<p class="turn" style="margin:12px 0 0">${face(thief)} ${esc(thief.name)} ${thief.members ? "tentent" : "tente"} le vol</p>` : ""}
-      <div class="two"><button class="bad" onclick="A.judge(false)">Raté</button><button class="good" onclick="A.judge(true)">Réussi</button></div>`}`;
+      <div class="two"><button class="bad" ${key("ArrowLeft")} onclick="A.judge(false)">${hint("ArrowLeft")}Raté</button><button class="good" ${key("ArrowRight")} onclick="A.judge(true)">Réussi${hint("ArrowRight")}</button></div>`}`;
 }
 
 function recapView(g) {
   const label = { round: "Manche suivante", tie: "Égalité : mort subite !", end: "Voir le résultat" }[CH.upcoming(g)];
   return `<h2>Fin de la manche</h2>
-    ${g.players.filter((p) => g.order.includes(p.id) || g.gains[p.id]).map((p) => {
+    <div class="ranks ${g.players.length > 5 ? "many" : ""}">${g.players.filter((p) => g.order.includes(p.id) || g.gains[p.id]).map((p) => {
       const won = g.gains[p.id] || 0;
       return `<div class="rank">${face(p)}<span class="who"><b>${esc(p.name)}</b></span><span class="gain ${won < 0 ? "minus" : won ? "" : "zero"}">${won > 0 ? "+" : ""}${signed(won)}</span></div>`;
-    }).join("")}
-    <button onclick="A.next()">${label}</button>`;
+    }).join("")}</div>
+    <div class="actions"><button ${key("Enter")} onclick="A.next()">${label}${hint("Enter")}</button></div>`;
 }
 
 function endView(g) {
   const r = CH.ranking(g), titles = CH.awards(g);
-  return `
+  return `<div class="end">
     ${card(`${face(r[0], true)}<h2>${esc(r[0].name)} ${r[0].members ? "gagnent" : "gagne"} !</h2>${r[0].members ? `<p>${names(r[0])}</p>` : ""}<p>${pts(r[0].score)} en ${g.round} manche${g.round > 1 ? "s" : ""}</p>`, "winner")}
     ${card(`<h2>Classement</h2>${r.map((p) => `
       <div class="rank"><span class="pos">${1 + r.findIndex((x) => x.score === p.score)}</span>${face(p)}
         <span class="who"><b>${esc(p.name)}</b>${p.members ? `<small class="members">${names(p)}</small>` : ""}${titles[p.id] ? `<small>${titles[p.id].icon} ${titles[p.id].label} : ${titles[p.id].detail}</small>` : ""}</span>
-        <b>${pts(p.score)}</b></div>`).join("")}`)}
-    <button onclick="A.start()">${inTeams(g) ? "Rejouer avec les mêmes équipes" : "Rejouer"}</button>
+        <b>${pts(p.score)}</b></div>`).join("")}`, "ranking")}
+    <div class="end-actions"><button onclick="A.start()">${inTeams(g) ? "Rejouer avec les mêmes équipes" : "Rejouer"}</button>
     ${inTeams(g) ? `<button class="secondary" onclick="A.restartMixed()">Nouvelles équipes et on rejoue</button>` : ""}
     <button class="secondary" onclick="A.toSetup()">${inTeams(g) ? "Changer les équipes ou les joueurs" : "Changer les joueurs ou les thèmes"}</button>
-    <button class="ghost" onclick="A.undo()" ${S.before ? "" : "disabled"}>Annuler la dernière action</button>`;
+    <button class="ghost" onclick="A.undo()" ${S.before ? "" : "disabled"}>Annuler la dernière action</button></div></div>`;
 }
 
 function render() {
   const g = S.game, playing = S.screen === "game";
-  const key = playing ? [g.round, g.phase, g.turn, g.subject.theme, g.subject.index].join("|") : "setup";
-  const changed = document.getElementById("app").dataset.screen !== key;
+  const screenKey = playing ? [g.round, g.phase, g.turn, g.subject.theme, g.subject.index].join("|") : "setup";
+  const changed = document.getElementById("app").dataset.screen !== screenKey;
+  document.documentElement.classList.toggle("playing", playing);
   document.body.classList.toggle("playing", playing);
-  Common.render(document.getElementById("app"), playing ? gameView() : setupView(), key);
+  Common.render(document.getElementById("app"), playing ? gameView() : setupView(), screenKey);
   if (changed) window.scrollTo(0, 0);
   if (playing) paintClock();
 }
@@ -461,6 +480,10 @@ const A = {
     syncClock(true);
     render();
   },
+  fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => toast("Le navigateur a refusé le plein écran."));
+  },
   quit() { A.toSetup(); }, // la partie reste enregistrée : « Reprendre » l'attend à l'accueil
   toSetup() {
     S.screen = "setup";
@@ -491,5 +514,19 @@ const A = {
     if (S.game.phase === "end") confetti();
   },
 };
+
+// Clavier : chaque touche actionne le bouton qui la porte. Une touche gardée enfoncée ne compte qu'une fois,
+// et Entrée sur un bouton déjà sélectionné garde son effet normal.
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return;
+  if (e.key === "Enter" && e.target.closest("button, a, summary")) return;
+  // Chiffres du haut d'un clavier français : e.key donne « & », e.code donne « Digit1 ».
+  const name = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1) : e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const button = [...document.querySelectorAll("#app [data-key]")].find((b) => b.dataset.key === name);
+  if (!button || button.disabled || !button.offsetParent) return;
+  e.preventDefault();
+  button.click();
+});
+document.addEventListener("fullscreenchange", render);
 
 render();
