@@ -222,6 +222,20 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   CH.steal(v, "p1"); CH.judge(v, true);
   check(v.players[0].score === 0 && v.players[1].score === 4, "points du vol faux");
 
+  // Enchères : monter ou se coucher, un seul répond, raté = mise perdue
+  const auction = { mode: "auction", target: 50, steal: true, themes: all };
+  const e = CH.newGame(group(3), auction, THEMES);
+  check(!CH.fold(e), "on peut se coucher avant l'ouverture");
+  CH.bid(e, 4); check(!CH.bid(e, 4) && !CH.bid(e, 3), "enchère acceptée sans monter");
+  CH.fold(e); CH.bid(e, 6); check(CH.current(e).id === "p0", "le joueur couché reparle");
+  CH.fold(e); check(e.phase === "question" && CH.current(e).id === "p2", "le mauvais joueur répond");
+  check(!CH.giveUp(e), "vol possible aux enchères");
+  CH.reveal(e); CH.judge(e, false);
+  check(e.phase === "recap" && e.players.map((p) => p.score).join() === "0,0,-6", "points faux après un raté aux enchères");
+  const d = CH.newGame(group(4), auction, THEMES);
+  CH.bid(d, 2); CH.bid(d, 10); check(d.phase === "question" && CH.current(d).id === "p1", "10 ne termine pas l'enchère");
+  CH.reveal(d); CH.judge(d, true); check(d.players.map((p) => p.score).join() === "0,10,0,0", "points faux après un réussi aux enchères");
+
   // Équipes : tout le monde placé une seule fois, tailles équilibrées, tirage vraiment varié
   const balanced = (teams, ids) => {
     const sizes = teams.map((t) => t.length);
@@ -247,11 +261,12 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   check(Object.keys(pairs).length === 10 && Object.values(pairs).every((c) => Math.abs(c / draws - 0.4) < 0.03), "tirage des équipes déséquilibré");
   check(Math.abs(big[0] / draws - 0.5) < 0.03, "la première équipe est favorisée");
 
-  let ended = 0, ties = 0, rounds = 0;
+  let ended = 0, ties = 0;
+  const rounds = { auction: [0, 0], classic: [0, 0] };
   for (let n = 0; n < N * 3; n++) {
     try {
-      const np = 2 + rnd(9), steal = Math.random() < 0.7;
-      let g = CH.newGame(group(np), { target: pick(CH.TARGETS), steal, themes: all.filter(() => Math.random() < 0.4).concat(pick(all)) }, THEMES);
+      const np = 2 + rnd(9), mode = n % 2 ? "auction" : "classic", steal = mode === "classic" && Math.random() < 0.7;
+      let g = CH.newGame(group(np), { mode, target: pick(CH.TARGETS), rounds: pick(CH.ROUNDS), steal, themes: all.filter(() => Math.random() < 0.4).concat(pick(all)) }, THEMES);
       let steps = 0, tied = false;
       while (g.phase !== "end" && steps++ < 20000) {
         // Actions sans rapport avec l'étape : elles doivent être refusées ou sans danger
@@ -262,7 +277,7 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
         let ok = true;
         if (g.phase === "bid") {
           if (Math.random() < 0.05) CH.skipSubject(g);
-          ok = CH.bid(g, pick([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((l) => !CH.taken(g, l))));
+          ok = mode === "auction" && CH.highest(g) && Math.random() < 0.6 ? CH.fold(g) : CH.bid(g, pick([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((l) => !CH.taken(g, l))));
         } else if (g.phase === "question") {
           const { q, a } = CH.question(g);
           if (!q || !a) throw new Error("question introuvable");
@@ -277,16 +292,16 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
           if (g.tie) tied = true;
         } else throw new Error("étape inconnue : " + g.phase);
         if (!ok) throw new Error("action refusée à l'étape " + g.phase);
-        for (const p of g.players) if (!Number.isInteger(p.score) || p.score < 0) throw new Error("score invalide : " + p.score);
+        for (const p of g.players) if (!Number.isInteger(p.score) || (mode === "classic" && p.score < 0)) throw new Error("score invalide : " + p.score);
       }
       if (g.phase !== "end") { note("T'es chaud", "partie sans fin (" + g.phase + ")"); continue; }
       const r = CH.ranking(g);
-      if (r[0].score < g.settings.target || r[0].score === r[1].score) throw new Error("vainqueur invalide");
+      if ((mode === "classic" ? r[0].score < g.settings.target : g.round < g.settings.rounds || (!tied && g.round > g.settings.rounds)) || r[0].score === r[1].score) throw new Error("vainqueur invalide");
       CH.awards(g);
-      ended++; rounds += g.round; if (tied) ties++;
+      ended++; rounds[mode][0] += g.round; rounds[mode][1]++; if (tied) ties++;
     } catch (e) { note("T'es chaud", e); }
   }
-  console.log(`T'es chaud : ${ended}/${N * 3} parties terminées, ${(rounds / ended).toFixed(1)} manches en moyenne, ${ties} morts subites, ${total} questions`);
+  console.log(`T'es chaud : ${ended}/${N * 3} parties terminées, ${Object.entries(rounds).map(([m, [s, c]]) => `${(s / c).toFixed(1)} manches en ${m}`).join(", ")}, ${ties} morts subites, ${total} questions`);
 }
 
 const list = Object.entries(errors).sort((a, b) => b[1] - a[1]);

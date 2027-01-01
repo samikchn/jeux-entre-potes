@@ -1,13 +1,18 @@
 // Règles de « T'es chaud ? », sans aucune interface. Les fonctions modifient `g` directement et
 // renvoient true si l'action est acceptée, false si elle n'a pas de sens à ce moment-là.
 //
-// Une manche : un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis
+// Deux modes :
+// - « auction » (enchères) : un sujet tombe, le premier annonce une mise, les suivants montent ou
+//   se couchent. Le dernier en course répond seul. Réussi : il gagne sa mise. Raté : il la
+//   perd (le score peut passer sous zéro). Pas de vol dans ce mode.
+// - « classic » : un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis
 // chacun répond à la question de son niveau. Réussi : on gagne sa mise. Raté : zéro.
 // Étapes : bid (mises) → question ⇄ steal (vol) → answer (réponse affichée ;
 // missed si personne n'a tenté le vol) → recap → … → end
 const CH = (() => {
   const MIN_PLAYERS = 2, MAX_PLAYERS = 10, LEVELS = 10;
-  const TARGETS = [30, 50, 80];
+  const TARGETS = [30, 50, 80]; // classique : points à atteindre
+  const ROUNDS = [10, 15, 25]; // enchères : nombre de manches (les scores redescendent, un objectif serait trop long)
   const MAX_PEOPLE = 20, TEAM_COUNTS = [2, 3, 4, 5]; // en équipes, une équipe joue comme un seul joueur
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -59,7 +64,9 @@ const CH = (() => {
     return Math.max(...sizes) - Math.min(...sizes) > 1 ? drawTeams(ids, count) : kept;
   }
 
-  // players : [{ id, name, icon, hue }] (ou des équipes, avec `members` : les prénoms) ; settings : { target, steal, themes: [ids] }
+  const isAuction = (g) => g.settings.mode === "auction";
+
+  // players : [{ id, name, icon, hue }] (ou des équipes, avec `members` : les prénoms) ; settings : { mode, target, rounds, steal, themes: [ids] }
   // seen : sujets déjà tombés dans les parties précédentes (du plus ancien au plus récent).
   function newGame(players, settings, themesData, seen = []) {
     if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error("nombre de joueurs invalide");
@@ -67,9 +74,9 @@ const CH = (() => {
     if (!themes.length) throw new Error("aucun thème choisi");
     const g = {
       players: players.map((p) => ({ ...p, score: 0, bidSum: 0, asked: 0, ok: 0, lost: 0, stolen: 0 })),
-      settings: { target: settings.target, steal: !!settings.steal, themes: themes.map((t) => t.id) },
+      settings: { mode: settings.mode === "auction" ? "auction" : "classic", target: settings.target, rounds: settings.rounds || ROUNDS[1], steal: !!settings.steal && settings.mode !== "auction", themes: themes.map((t) => t.id) },
       seen: seen.slice(),
-      round: 0, phase: "bid", subject: null, order: [], turn: 0, bids: {}, thief: null, gains: {}, tie: null,
+      round: 0, phase: "bid", subject: null, order: [], turn: 0, bids: {}, folded: [], thief: null, gains: {}, tie: null,
     };
     // Données des questions : jamais enregistrées avec la partie (voir attach).
     attach(g, themesData);
@@ -114,13 +121,17 @@ const CH = (() => {
     g.order = g.tie ? turned.filter((id) => g.tie.includes(id)) : turned;
     g.turn = 0;
     g.bids = {};
+    g.folded = [];
     g.gains = {};
     g.thief = null;
     g.phase = "bid";
     drawSubject(g);
   }
 
-  const taken = (g, level) => Object.values(g.bids).includes(level);
+  // Mise la plus haute de la manche (0 si personne n'a encore misé).
+  const highest = (g) => Math.max(0, ...Object.values(g.bids));
+  // Mise impossible : déjà prise (classique) ou pas plus haute que la dernière (enchères).
+  const taken = (g, level) => (isAuction(g) ? level <= highest(g) : Object.values(g.bids).includes(level));
 
   // Change de sujet, tant que personne n'a misé.
   function skipSubject(g) {
@@ -132,11 +143,31 @@ const CH = (() => {
   function bid(g, level) {
     if (g.phase !== "bid" || !Number.isInteger(level) || level < 1 || level > LEVELS || taken(g, level)) return false;
     g.bids[current(g).id] = level;
+    if (isAuction(g)) return advanceAuction(g);
     g.turn++;
     if (g.turn >= g.order.length) {
       g.turn = 0;
       g.phase = "question";
     }
+    return true;
+  }
+
+  // Se coucher : possible dès que quelqu'un a ouvert.
+  function fold(g) {
+    if (g.phase !== "bid" || !isAuction(g) || !highest(g)) return false;
+    g.folded.push(current(g).id);
+    return advanceAuction(g);
+  }
+
+  // Au suivant encore en course ; s'il n'en reste qu'un, ou si quelqu'un a dit 10, il répond.
+  function advanceAuction(g) {
+    const active = (id) => !g.folded.includes(id);
+    if (highest(g) === LEVELS || g.order.filter(active).length === 1) {
+      g.turn = g.order.findIndex((id) => g.bids[id] === highest(g));
+      g.phase = "question";
+      return true;
+    }
+    do g.turn = (g.turn + 1) % g.order.length; while (!active(g.order[g.turn]));
     return true;
   }
 
@@ -195,21 +226,27 @@ const CH = (() => {
         t.score += value;
         t.stolen++;
         g.gains[t.id] = (g.gains[t.id] || 0) + value;
+      } else if (isAuction(g)) {
+        p.score -= stake;
+        g.gains[p.id] = -stake;
       }
     }
     g.thief = null;
     g.turn++;
-    g.phase = g.turn >= g.order.length ? "recap" : "question";
+    g.phase = isAuction(g) || g.turn >= g.order.length ? "recap" : "question";
   }
 
   const ranking = (g) => g.players.slice().sort((a, b) => b.score - a.score);
 
-  // Fin de manche : tout le monde a joué autant de fois. Une égalité en tête relance une
+  // La partie peut-elle s'arrêter après cette manche (hors égalité en tête) ?
+  const finished = (g) => (isAuction(g) ? g.round >= g.settings.rounds : ranking(g)[0].score >= g.settings.target);
+
+  // Fin de manche. Une égalité en tête relance une
   // manche de mort subite entre les ex æquo.
   function next(g) {
     if (g.phase !== "recap") return false;
     const r = ranking(g), best = r[0].score;
-    if (best >= g.settings.target) {
+    if (finished(g)) {
       const leaders = r.filter((p) => p.score === best);
       if (leaders.length === 1) {
         g.phase = "end";
@@ -224,7 +261,7 @@ const CH = (() => {
   // Ce que fera `next` : "end", "tie" ou "round".
   function upcoming(g) {
     const r = ranking(g);
-    if (r[0].score < g.settings.target) return "round";
+    if (!finished(g)) return "round";
     return r[1] && r[1].score === r[0].score ? "tie" : "end";
   }
 
@@ -239,13 +276,13 @@ const CH = (() => {
     const avg = (p) => p.bidSum / p.asked;
     give(played, (p) => p.lost, (p) => ({ icon: "🎈", label: "Gros melon", detail: `${p.lost} pts misés pour rien` }));
     give(g.players, (p) => p.stolen, (p) => ({ icon: "🥷", label: "Pickpocket", detail: `${p.stolen} ${p.stolen > 1 ? "questions volées" : "question volée"}` }));
-    give(played, (p) => p.ok / p.asked, (p) => ({ icon: "🎯", label: "Valeur sûre", detail: `${Math.round((p.ok / p.asked) * 100)} % de réussite` }));
+    give(played.filter((p) => p.ok / p.asked >= 0.5), (p) => p.ok / p.asked, (p) => ({ icon: "🎯", label: "Valeur sûre", detail: `${Math.round((p.ok / p.asked) * 100)} % de réussite` }));
     give(played.filter((p) => avg(p) <= 5), (p) => LEVELS + 1 - avg(p), (p) => ({ icon: "🐢", label: "Petit joueur", detail: `mise moyenne ${avg(p).toFixed(1).replace(".", ",")}` }));
     return out;
   }
 
   return {
-    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, newGame, attach, player, current, theme, subject, question, stealValue, taken,
-    skipSubject, bid, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
+    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, ROUNDS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, newGame, attach, player, current, theme, subject, question, stealValue, taken, highest, isAuction,
+    skipSubject, bid, fold, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
   };
 })();

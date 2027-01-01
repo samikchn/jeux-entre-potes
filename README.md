@@ -52,10 +52,12 @@ Jeu de plateau original (dans le genre des jeux de propriétés) sur les villes 
 
 ### T'es chaud ?
 
-Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 10 joueurs (ou jusqu'à 20 en équipes). Un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis répond à une question de ce niveau. Le groupe juge : réussi, on gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie ; en cas d'égalité, mort subite.
+Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 10 joueurs (ou jusqu'à 20 en équipes). Un sujet tombe, on mise de 1 à 10, et plus la mise est haute, plus la question est dure. Le groupe juge la réponse. En cas d'égalité à la fin, mort subite.
 
+- **Mode Enchères** (par défaut) : le premier annonce une mise, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul : réussi, il gagne sa mise ; raté, il la perd (le score peut passer sous zéro). Le meilleur score après 10, 15 ou 25 manches gagne.
+- **Mode Classique** : chacun choisit sa mise (une mise déjà prise est bloquée) et répond à sa propre question : réussi, il gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie.
 - **Équipes** (facultatif) : de 2 à 5 équipes tirées au hasard, jusqu'à 20 joueurs ; chaque équipe mise et répond ensemble. Un joueur qui arrive rejoint une des plus petites équipes.
-- **Vol** (réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
+- **Vol** (mode Classique, réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
 - **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
 - « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.
 - 12 thèmes, 50 sujets, 500 questions, dans [`chaud/questions.js`](chaud/questions.js) (ajoutez-en : 10 questions par sujet, de la plus facile à la plus dure). Un sujet déjà tombé ne revient pas tant qu'il en reste.

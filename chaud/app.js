@@ -29,7 +29,7 @@ const ALL_THEMES = THEMES.map((t) => t.id);
 const S = {
   screen: "setup", // setup | game
   players: store.get("players", []),
-  settings: { target: 50, steal: true, clock: true, teams: 0, themes: ALL_THEMES, ...store.get("settings", {}) },
+  settings: { mode: "auction", target: 50, rounds: 15, steal: true, clock: true, teams: 0, themes: ALL_THEMES, ...store.get("settings", {}) },
   teams: store.get("teams", []), // tirage des équipes : une liste d'identifiants de joueurs par équipe
   game: null,
   before: null, // copie de la partie avant la dernière action, pour « Annuler »
@@ -116,17 +116,18 @@ function paintClock() {
 const card = (html, cls = "") => `<div class="card ${cls}">${html}</div>`;
 const face = (p, big = false) => `<span class="face-ic ${big ? "big" : ""}" style="--h:${p.hue}">${p.icon}</span>`;
 const names = (p) => esc(p.members.join(", "));
-const pts = (n) => `${n} pt${n > 1 ? "s" : ""}`;
+const signed = (n) => (n < 0 ? `−${-n}` : `${n}`);
+const pts = (n) => `${signed(n)} pt${Math.abs(n) > 1 ? "s" : ""}`;
 
 function setupView() {
   const n = S.players.length, chosen = S.settings.themes.length, saved = savedGame();
   const subjects = THEMES.filter((t) => S.settings.themes.includes(t.id)).reduce((s, t) => s + t.subjects.length, 0);
-  const problem = blocker();
+  const problem = blocker(), auction = S.settings.mode === "auction";
   return `
     <p class="center muted">Mise de 1 à 10 sur ce que tu crois savoir. Plus tu mises, plus la question pique.</p>
     ${saved ? card(`
       <h2>Partie en cours</h2>
-      <p class="muted">Manche ${saved.round} · ${CH.ranking(saved).map((p) => `${esc(p.name)} ${p.score}`).join(", ")}</p>
+      <p class="muted">Manche ${saved.round} · ${CH.ranking(saved).map((p) => `${esc(p.name)} ${signed(p.score)}`).join(", ")}</p>
       <button onclick="A.resume()">Reprendre la partie</button>`) : ""}
     ${card(`
       <h2>Joueurs (${n})</h2>
@@ -151,19 +152,26 @@ function setupView() {
       }).join("")}</div>
       <p class="muted" style="margin:12px 0 0">${subjects * CH.LEVELS} questions dans cette sélection.</p>`)}
     ${card(`
+      <h2>Mode de jeu</h2>
+      <div class="seg" role="group" aria-label="Mode de jeu">${[["auction", "Enchères"], ["classic", "Classique"]].map(([id, label]) => `
+        <button class="chip ${S.settings.mode === id ? "on" : ""}" aria-pressed="${S.settings.mode === id}" onclick="A.mode('${id}')">${label}</button>`).join("")}</div>
+      <p class="muted" style="margin:12px 0 0">${auction ? "On monte ou on se couche. Le dernier en course répond : réussi, il gagne sa mise ; raté, il la perd." : "Chacun choisit sa mise et répond à sa propre question."}</p>`)}
+    ${card(`
       <h2>Réglages</h2>
+      ${auction ? `<div class="setting"><div class="label">Durée<small>Nombre de manches</small></div>
+        <div class="seg">${CH.ROUNDS.map((t) => `<button class="chip ${S.settings.rounds === t ? "on" : ""}" aria-pressed="${S.settings.rounds === t}" onclick="A.rounds(${t})">${t}</button>`).join("")}</div></div>` : `
       <div class="setting"><div class="label">Objectif<small>Points pour gagner</small></div>
-        <div class="seg">${CH.TARGETS.map((t) => `<button class="chip ${S.settings.target === t ? "on" : ""}" aria-pressed="${S.settings.target === t}" onclick="A.target(${t})">${t}</button>`).join("")}</div></div>
-      ${toggle("steal", "Vol", "Si tu sèches, un autre peut répondre pour la moitié des points")}
+        <div class="seg">${CH.TARGETS.map((t) => `<button class="chip ${S.settings.target === t ? "on" : ""}" aria-pressed="${S.settings.target === t}" onclick="A.target(${t})">${t}</button>`).join("")}</div></div>`}
+      ${auction ? "" : toggle("steal", "Vol", "Si tu sèches, un autre peut répondre pour la moitié des points")}
       ${toggle("clock", "Chrono", `${CLOCK_SECONDS} secondes par question`)}`)}
     <button onclick="A.start()" ${problem ? "disabled" : ""}>Lancer la partie</button>
     ${problem ? `<p class="muted center">${problem}</p>` : ""}
     ${card(`<details id="rules"><summary><b>Les règles</b></summary>
-      <p style="margin-top:8px">Un sujet tombe : « T'es chaud à combien en… Fromages ? ». Chacun mise de 1 à 10. Une mise déjà prise est bloquée pour les autres.</p>
-      <p>Chacun reçoit ensuite une question de son niveau. Un pote la lit à voix haute, puis le groupe juge la réponse : réussi, tu gagnes ta mise ; raté, zéro.</p>
-      <p>Si tu sèches, un autre joueur peut voler la question pour la moitié des points (arrondie au-dessus).</p>
+      <p style="margin-top:8px">Un sujet tombe : « T'es chaud à combien en… Fromages ? ». Plus la mise est haute, plus la question est dure. Un pote la lit à voix haute et le groupe juge la réponse.</p>
+      <p><b>Enchères :</b> le premier annonce de 1 à 10, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul. Réussi, il gagne sa mise ; raté, il la perd, et son score peut passer sous zéro.</p>
+      <p><b>Classique :</b> chacun choisit sa mise (pas deux fois la même) et répond à sa propre question. Réussi, il gagne sa mise ; raté, zéro. S'il sèche, un autre peut voler la question pour la moitié des points.</p>
       <p>En équipes, le tirage est fait au hasard. Chaque équipe mise et répond ensemble, comme un seul joueur.</p>
-      <p style="margin:0">Quand quelqu'un atteint l'objectif, on finit la manche et le meilleur score gagne. En cas d'égalité, les premiers se départagent en mort subite.</p></details>`)}
+      <p style="margin:0">Aux enchères, le meilleur score après la dernière manche gagne. En classique, la partie s'arrête à la fin de la manche où quelqu'un atteint l'objectif. En cas d'égalité, les premiers se départagent en mort subite.</p></details>`)}
     <p class="center"><a href="../">Tous les jeux</a></p>`;
 }
 
@@ -187,11 +195,12 @@ function boardView(g) {
   const cur = g.phase === "recap" ? null : CH.current(g).id;
   return `<ul class="board ${g.players.length > 5 ? "many" : ""}">${g.players.map((p) => {
     const bid = g.bids[p.id], out = !g.order.includes(p.id);
-    const done = g.phase !== "bid" && (g.phase === "recap" || g.order.indexOf(p.id) < g.turn);
-    return `<li class="${p.id === cur ? "now" : ""} ${out ? "out" : ""}">${face(p)}
+    const folded = g.folded?.includes(p.id);
+    const done = folded || g.phase !== "bid" && (g.phase === "recap" || (CH.isAuction(g) ? p.id !== cur : g.order.indexOf(p.id) < g.turn));
+    return `<li class="${p.id === cur ? "now" : ""} ${out || folded ? "out" : ""}">${face(p)}
       <span class="who"><b>${esc(p.name)}</b><small>${pts(p.score)}${p.members ? ` · ${names(p)}` : ""}</small></span>
-      ${bid ? `<span class="stake ${done ? "done" : ""}" style="--lv:${levelColor(bid)}" aria-label="Mise : ${bid}">${bid}</span>` : ""}
-      <span class="fill" style="width:${Math.min(100, (p.score / g.settings.target) * 100)}%"></span></li>`;
+      ${folded ? `<span class="fold">Couché</span>` : bid ? `<span class="stake ${done ? "done" : ""}" style="--lv:${levelColor(bid)}" aria-label="Mise : ${bid}">${bid}</span>` : ""}
+      ${CH.isAuction(g) ? "" : `<span class="fill" style="width:${Math.min(100, (p.score / g.settings.target) * 100)}%"></span>`}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -200,7 +209,7 @@ function gameView() {
   if (g.phase === "end") return endView(g);
   const views = { bid: bidView, question: questionView, steal: stealView, answer: answerView, missed: answerView, recap: recapView };
   return `
-    <div class="bar"><b>${g.tie ? "Mort subite" : `Manche ${g.round}`}</b>
+    <div class="bar"><b>${g.tie ? "Mort subite" : `Manche ${g.round}${CH.isAuction(g) ? ` sur ${g.settings.rounds}` : ""}`}</b>
       <button class="secondary" onclick="A.undo()" ${S.before ? "" : "disabled"}>Annuler</button>
       <button class="secondary" onclick="A.quit()">Quitter</button></div>
     ${boardView(g)}
@@ -214,19 +223,25 @@ const topic = (g, small = false) => `
   <p class="topic ${small ? "small" : ""}">${esc(CH.subject(g).name)}${small ? "" : " ?"}</p>`;
 
 function bidView(g) {
-  const p = CH.current(g), c = S.choice;
+  const p = CH.current(g), c = S.choice, high = CH.highest(g), auction = CH.isAuction(g);
+  const many = !!p.members, leader = auction && high ? g.players.find((x) => g.bids[x.id] === high) : null;
+  const ask = leader ? (many ? "vous montez ou vous vous couchez" : "tu montes ou tu te couches")
+    : auction ? (many ? "vous ouvrez à combien" : "tu ouvres à combien") : many ? "vous misez combien" : "tu mises combien";
   return `${topic(g)}
-    <p class="turn">${face(p)} ${esc(p.name)}, ${p.members ? "vous misez" : "tu mises"} combien&nbsp;?</p>
+    ${leader ? `<p class="high">À battre : <span class="stake" style="--lv:${levelColor(high)}">${high}</span> par ${esc(leader.name)}</p>` : ""}
+    <p class="turn">${face(p)} <span>${esc(p.name)}, ${ask}&nbsp;?</span></p>
     <div class="levels">${Array.from({ length: CH.LEVELS }, (_, i) => i + 1).map((n) => `
-      <button style="--lv:${levelColor(n)}" class="${c === n ? "sel" : ""}" aria-pressed="${c === n}" ${CH.taken(g, n) ? `disabled aria-label="${n}, déjà pris"` : ""} onclick="A.choose(${n})">${n}</button>`).join("")}</div>
+      <button style="--lv:${levelColor(n)}" class="${c === n ? "sel" : ""}" aria-pressed="${c === n}" ${CH.taken(g, n) ? `disabled aria-label="${n}, ${auction ? "trop bas" : "déjà pris"}"` : ""} onclick="A.choose(${n})">${n}</button>`).join("")}</div>
     <div class="scale"><span>Tranquille</span><span>Brûlant</span></div>
-    <button onclick="A.bid()" ${c ? "" : "disabled"}>${c ? `Miser ${c}` : "Choisis ta mise"}</button>
+    <button onclick="A.bid()" ${c ? "" : "disabled"}>${c ? `${leader ? "Monter à" : "Miser"} ${c}` : leader ? "Choisis plus haut" : "Choisis ta mise"}</button>
+    ${leader ? `<button class="secondary" onclick="A.fold()">Se coucher</button>` : ""}
     ${Object.keys(g.bids).length ? "" : `<button class="ghost" onclick="A.skip()">Changer de sujet</button>`}`;
 }
 
 const askLine = (g) => {
   const p = CH.current(g);
   return `<p class="turn">${face(p)} <span>Question à ${pts(g.bids[p.id])} pour ${esc(p.name)}</span></p>
+    ${CH.isAuction(g) ? `<p class="muted">Réussi : +${g.bids[p.id]}. Raté : −${g.bids[p.id]}.</p>` : ""}
     <p class="q">${esc(CH.question(g).q)}</p>`;
 };
 
@@ -260,7 +275,7 @@ function recapView(g) {
   return `<h2>Fin de la manche</h2>
     ${g.players.filter((p) => g.order.includes(p.id) || g.gains[p.id]).map((p) => {
       const won = g.gains[p.id] || 0;
-      return `<div class="rank">${face(p)}<span class="who"><b>${esc(p.name)}</b></span><span class="gain ${won ? "" : "zero"}">${won ? "+" : ""}${won}</span></div>`;
+      return `<div class="rank">${face(p)}<span class="who"><b>${esc(p.name)}</b></span><span class="gain ${won < 0 ? "minus" : won ? "" : "zero"}">${won > 0 ? "+" : ""}${signed(won)}</span></div>`;
     }).join("")}
     <button onclick="A.next()">${label}</button>`;
 }
@@ -338,9 +353,11 @@ const A = {
     saveSetup();
   },
   allThemes() { S.settings.themes = S.settings.themes.length === THEMES.length ? [] : ALL_THEMES.slice(); saveSetup(); },
+  mode(id) { S.settings.mode = id; saveSetup(); },
   teams(k) { S.settings.teams = k; saveSetup(); },
   shuffleTeams() { S.teams = []; saveSetup(); },
   restartMixed() { S.teams = []; saveSetup(); A.start(); },
+  rounds(n) { S.settings.rounds = n; saveSetup(); },
   target(t) { S.settings.target = t; saveSetup(); },
   toggle(key) { S.settings[key] = !S.settings[key]; saveSetup(); },
 
@@ -384,6 +401,7 @@ const A = {
 
   choose(n) { S.choice = n; render(); },
   bid() { const n = S.choice; if (n) play((g) => CH.bid(g, n)); },
+  fold() { play(CH.fold); },
   skip() { play(CH.skipSubject); },
   reveal() { play(CH.reveal); },
   giveUp() { play(CH.giveUp); },

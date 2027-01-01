@@ -74,6 +74,9 @@ p { margin: 0 0 10px; }
 }
 .stake.done { background: rgba(255, 255, 255, .1); color: #d9c6ce; }
 
+.fold { flex: 0 0 auto; font-size: .8rem; font-weight: 600; }
+.high { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .3); font-weight: 600; }
+
 /* Carte de jeu */
 .play { background: #2a1420; border-color: rgba(251, 146, 60, .35); }
 .play .theme { color: #fdba74; font-size: .88rem; font-weight: 600; margin: 0; }
@@ -101,6 +104,7 @@ p { margin: 0 0 10px; }
 .clock .progress div { transition: width .25s linear; }
 .clock.over { color: #fca5a5; }
 .gain { font-weight: 800; color: #86efac; }
+.gain.minus { color: #fca5a5; }
 .gain.zero { color: #cbb3bd; }
 
 /* Fin de partie */
