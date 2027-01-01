@@ -4,7 +4,7 @@
 // Deux modes :
 // - « auction » (enchères) : un sujet tombe, le premier annonce une mise, les suivants montent ou
 //   se couchent. Le dernier en course répond seul. Réussi : il gagne sa mise. Raté : il la
-//   perd (le score peut passer sous zéro). Pas de vol dans ce mode.
+//   perd (le score peut passer sous zéro), ou rien si l'option `minus` est coupée. Pas de vol.
 // - « classic » : un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis
 // chacun répond à la question de son niveau. Réussi : on gagne sa mise. Raté : zéro.
 // Étapes : bid (mises) → question ⇄ steal (vol) → answer (réponse affichée ;
@@ -86,8 +86,10 @@ const CH = (() => {
   }
 
   const isAuction = (g) => g.settings.mode === "auction";
+  // Une réponse ratée fait-elle perdre la mise ? (une partie enregistrée avant l'option : oui)
+  const losesStake = (g) => isAuction(g) && g.settings.minus !== false;
 
-  // players : [{ id, name, icon, hue }] (ou des équipes, avec `members` : les prénoms) ; settings : { mode, target, rounds, steal, themes: [ids] }
+  // players : [{ id, name, icon, hue }] (ou des équipes, avec `members` : les prénoms) ; settings : { mode, target, rounds, minus, steal, themes: [ids] }
   // seen : sujets déjà tombés dans les parties précédentes (du plus ancien au plus récent).
   function newGame(players, settings, themesData, seen = []) {
     if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error("nombre de joueurs invalide");
@@ -95,7 +97,7 @@ const CH = (() => {
     if (!themes.length) throw new Error("aucun thème choisi");
     const g = {
       players: players.map((p) => ({ ...p, score: 0, bidSum: 0, asked: 0, ok: 0, lost: 0, stolen: 0 })),
-      settings: { mode: settings.mode === "auction" ? "auction" : "classic", target: settings.target, rounds: settings.rounds || ROUNDS[1], steal: !!settings.steal && settings.mode !== "auction", themes: themes.map((t) => t.id) },
+      settings: { mode: settings.mode === "auction" ? "auction" : "classic", target: settings.target, rounds: settings.rounds || ROUNDS[1], minus: settings.minus !== false, steal: !!settings.steal && settings.mode !== "auction", themes: themes.map((t) => t.id) },
       seen: seen.slice(),
       round: 0, phase: "bid", subject: null, order: [], turn: 0, bids: {}, folded: [], thief: null, gains: {}, tie: null,
     };
@@ -247,7 +249,7 @@ const CH = (() => {
         t.score += value;
         t.stolen++;
         g.gains[t.id] = (g.gains[t.id] || 0) + value;
-      } else if (isAuction(g)) {
+      } else if (losesStake(g)) {
         p.score -= stake;
         g.gains[p.id] = -stake;
       }
@@ -303,7 +305,7 @@ const CH = (() => {
   }
 
   return {
-    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, ROUNDS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, movePlayer, swapPlayers, newGame, attach, player, current, theme, subject, question, stealValue, taken, highest, isAuction,
+    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, ROUNDS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, movePlayer, swapPlayers, newGame, attach, player, current, theme, subject, question, stealValue, taken, highest, isAuction, losesStake,
     skipSubject, bid, fold, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
   };
 })();

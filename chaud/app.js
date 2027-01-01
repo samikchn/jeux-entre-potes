@@ -29,7 +29,7 @@ const ALL_THEMES = THEMES.map((t) => t.id);
 const S = {
   screen: "setup", // setup | game
   players: store.get("players", []),
-  settings: { mode: "auction", target: 50, rounds: 15, steal: true, clock: true, teams: 0, themes: ALL_THEMES, ...store.get("settings", {}) },
+  settings: { mode: "auction", target: 50, rounds: 15, minus: true, steal: true, clock: true, teams: 0, themes: ALL_THEMES, ...store.get("settings", {}) },
   teams: store.get("teams", []), // tirage des équipes : une liste d'identifiants de joueurs par équipe
   people: store.get("people", []), // joueurs déjà venus : [{ name, icon, hue }], du plus récent au plus ancien
   forgetting: false, // mode « Gérer » de la liste des joueurs déjà venus
@@ -172,20 +172,20 @@ function setupView() {
       <h2>Mode de jeu</h2>
       <div class="seg" role="group" aria-label="Mode de jeu">${[["auction", "Enchères"], ["classic", "Classique"]].map(([id, label]) => `
         <button class="chip ${S.settings.mode === id ? "on" : ""}" aria-pressed="${S.settings.mode === id}" onclick="A.mode('${id}')">${label}</button>`).join("")}</div>
-      <p class="muted" style="margin:12px 0 0">${auction ? "On monte ou on se couche. Le dernier en course répond : réussi, il gagne sa mise ; raté, il la perd." : "Chacun choisit sa mise et répond à sa propre question."}</p>`)}
+      <p class="muted" style="margin:12px 0 0">${auction ? "On monte ou on se couche. Le dernier en course répond à la question." : "Chacun choisit sa mise et répond à sa propre question."}</p>`)}
     ${card(`
       <h2>Réglages</h2>
       ${auction ? `<div class="setting"><div class="label">Durée<small>Nombre de manches</small></div>
         <div class="seg">${CH.ROUNDS.map((t) => `<button class="chip ${S.settings.rounds === t ? "on" : ""}" aria-pressed="${S.settings.rounds === t}" onclick="A.rounds(${t})">${t}</button>`).join("")}</div></div>` : `
       <div class="setting"><div class="label">Objectif<small>Points pour gagner</small></div>
         <div class="seg">${CH.TARGETS.map((t) => `<button class="chip ${S.settings.target === t ? "on" : ""}" aria-pressed="${S.settings.target === t}" onclick="A.target(${t})">${t}</button>`).join("")}</div></div>`}
-      ${auction ? "" : toggle("steal", "Vol", "Si tu sèches, un autre peut répondre pour la moitié des points")}
+      ${auction ? toggle("minus", "Points négatifs", S.settings.minus ? "Raté, on perd sa mise" : "Raté, on ne perd rien") : toggle("steal", "Vol", "Si tu sèches, un autre peut répondre pour la moitié des points")}
       ${toggle("clock", "Chrono", `${CLOCK_SECONDS} secondes par question`)}`)}
     <button onclick="A.start()" ${problem ? "disabled" : ""}>Lancer la partie</button>
     ${problem ? `<p class="muted center">${problem}</p>` : ""}
     ${card(`<details id="rules"><summary><b>Les règles</b></summary>
       <p style="margin-top:8px">Un sujet tombe : « T'es chaud à combien en… Fromages ? ». Plus la mise est haute, plus la question est dure. Un pote la lit à voix haute et le groupe juge la réponse.</p>
-      <p><b>Enchères :</b> le premier annonce de 1 à 10, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul. Réussi, il gagne sa mise ; raté, il la perd, et son score peut passer sous zéro.</p>
+      <p><b>Enchères :</b> le premier annonce de 1 à 10, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul. Réussi, il gagne sa mise ; raté, il la perd, et son score peut passer sous zéro. Sans les points négatifs (dans les réglages), il ne perd rien.</p>
       <p><b>Classique :</b> chacun choisit sa mise (pas deux fois la même) et répond à sa propre question. Réussi, il gagne sa mise ; raté, zéro. S'il sèche, un autre peut voler la question pour la moitié des points.</p>
       <p>En équipes, le tirage est fait au hasard. On peut ensuite déplacer ou échanger des joueurs à la main. Chaque équipe mise et répond ensemble, comme un seul joueur.</p>
       <p style="margin:0">Aux enchères, le meilleur score après la dernière manche gagne. En classique, la partie s'arrête à la fin de la manche où quelqu'un atteint l'objectif. En cas d'égalité, les premiers se départagent en mort subite.</p></details>`)}
@@ -275,7 +275,7 @@ function bidView(g) {
 const askLine = (g) => {
   const p = CH.current(g);
   return `<p class="turn">${face(p)} <span>Question à ${pts(g.bids[p.id])} pour ${esc(p.name)}</span></p>
-    ${CH.isAuction(g) ? `<p class="muted">Réussi : +${g.bids[p.id]}. Raté : −${g.bids[p.id]}.</p>` : ""}
+    ${CH.isAuction(g) ? `<p class="muted">Réussi : +${g.bids[p.id]}. Raté : ${CH.losesStake(g) ? `−${g.bids[p.id]}` : 0}.</p>` : ""}
     <p class="q">${esc(CH.question(g).q)}</p>`;
 };
 

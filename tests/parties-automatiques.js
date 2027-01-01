@@ -232,6 +232,9 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   check(!CH.giveUp(e), "vol possible aux enchères");
   CH.reveal(e); CH.judge(e, false);
   check(e.phase === "recap" && e.players.map((p) => p.score).join() === "0,0,-6", "points faux après un raté aux enchères");
+  const soft = CH.newGame(group(2), { ...auction, minus: false }, THEMES);
+  CH.bid(soft, 5); CH.fold(soft); CH.reveal(soft); CH.judge(soft, false);
+  check(soft.phase === "recap" && soft.players.every((p) => p.score === 0), "points perdus alors que l'option est coupée");
   const d = CH.newGame(group(4), auction, THEMES);
   CH.bid(d, 2); CH.bid(d, 10); check(d.phase === "question" && CH.current(d).id === "p1", "10 ne termine pas l'enchère");
   CH.reveal(d); CH.judge(d, true); check(d.players.map((p) => p.score).join() === "0,10,0,0", "points faux après un réussi aux enchères");
@@ -276,8 +279,8 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   const rounds = { auction: [0, 0], classic: [0, 0] };
   for (let n = 0; n < N * 3; n++) {
     try {
-      const np = 2 + rnd(9), mode = n % 2 ? "auction" : "classic", steal = mode === "classic" && Math.random() < 0.7;
-      let g = CH.newGame(group(np), { mode, target: pick(CH.TARGETS), rounds: pick(CH.ROUNDS), steal, themes: all.filter(() => Math.random() < 0.4).concat(pick(all)) }, THEMES);
+      const np = 2 + rnd(9), mode = n % 2 ? "auction" : "classic", steal = mode === "classic" && Math.random() < 0.7, minus = Math.random() < 0.5;
+      let g = CH.newGame(group(np), { mode, target: pick(CH.TARGETS), rounds: pick(CH.ROUNDS), minus, steal, themes: all.filter(() => Math.random() < 0.4).concat(pick(all)) }, THEMES);
       let steps = 0, tied = false;
       while (g.phase !== "end" && steps++ < 20000) {
         // Actions sans rapport avec l'étape : elles doivent être refusées ou sans danger
@@ -303,7 +306,7 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
           if (g.tie) tied = true;
         } else throw new Error("étape inconnue : " + g.phase);
         if (!ok) throw new Error("action refusée à l'étape " + g.phase);
-        for (const p of g.players) if (!Number.isInteger(p.score) || (mode === "classic" && p.score < 0)) throw new Error("score invalide : " + p.score);
+        for (const p of g.players) if (!Number.isInteger(p.score) || ((mode === "classic" || !minus) && p.score < 0)) throw new Error("score invalide : " + p.score);
       }
       if (g.phase !== "end") { note("T'es chaud", "partie sans fin (" + g.phase + ")"); continue; }
       const r = CH.ranking(g);
