@@ -8,6 +8,7 @@
 const CH = (() => {
   const MIN_PLAYERS = 2, MAX_PLAYERS = 10, LEVELS = 10;
   const TARGETS = [30, 50, 80];
+  const MAX_PEOPLE = 20, TEAM_COUNTS = [2, 3, 4, 5]; // en équipes, une équipe joue comme un seul joueur
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const subjectKey = (themeId, i) => themeId + ":" + i;
@@ -21,7 +22,44 @@ const CH = (() => {
   };
   const stealValue = (bid) => Math.ceil(bid / 2);
 
-  // players : [{ id, name, icon, hue }] ; settings : { target, steal, themes: [ids] }
+  // ---------- Équipes ----------
+
+  function shuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Assez de monde pour que toutes les équipes aient quelqu'un, et qu'au moins une soit à plusieurs.
+  const teamsPossible = (people, count) => TEAM_COUNTS.includes(count) && people > count;
+
+  // Tire `count` équipes au hasard, à une personne près de la même taille. ids : les joueurs.
+  function drawTeams(ids, count) {
+    const teams = Array.from({ length: count }, () => []);
+    // L'ordre des équipes est tiré aussi : sinon les premières auraient toujours les joueurs en plus.
+    const seats = shuffle(teams);
+    shuffle(ids).forEach((id, i) => seats[i % count].push(id));
+    return teams;
+  }
+
+  // Garde le tirage quand un joueur arrive (il rejoint une des plus petites équipes) ou part.
+  // Retire au sort seulement si les équipes ne sont plus équilibrées.
+  function fitTeams(teams, ids, count) {
+    if (!teamsPossible(ids.length, count)) return [];
+    if (teams.length !== count) return drawTeams(ids, count);
+    const kept = teams.map((t) => t.filter((id) => ids.includes(id)));
+    for (const id of ids.filter((x) => !kept.some((t) => t.includes(x)))) {
+      const min = Math.min(...kept.map((t) => t.length));
+      pick(kept.filter((t) => t.length === min)).push(id);
+    }
+    const sizes = kept.map((t) => t.length);
+    return Math.max(...sizes) - Math.min(...sizes) > 1 ? drawTeams(ids, count) : kept;
+  }
+
+  // players : [{ id, name, icon, hue }] (ou des équipes, avec `members` : les prénoms) ; settings : { target, steal, themes: [ids] }
   // seen : sujets déjà tombés dans les parties précédentes (du plus ancien au plus récent).
   function newGame(players, settings, themesData, seen = []) {
     if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error("nombre de joueurs invalide");
@@ -207,7 +245,7 @@ const CH = (() => {
   }
 
   return {
-    MIN_PLAYERS, MAX_PLAYERS, LEVELS, TARGETS, newGame, attach, player, current, theme, subject, question, stealValue, taken,
+    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, newGame, attach, player, current, theme, subject, question, stealValue, taken,
     skipSubject, bid, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
   };
 })();

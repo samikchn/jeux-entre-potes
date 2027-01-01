@@ -52,8 +52,9 @@ Jeu de plateau original (dans le genre des jeux de propriétés) sur les villes 
 
 ### T'es chaud ?
 
-Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 10 joueurs. Un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis répond à une question de ce niveau. Le groupe juge : réussi, on gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie ; en cas d'égalité, mort subite.
+Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 10 joueurs (ou jusqu'à 20 en équipes). Un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis répond à une question de ce niveau. Le groupe juge : réussi, on gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie ; en cas d'égalité, mort subite.
 
+- **Équipes** (facultatif) : de 2 à 5 équipes tirées au hasard, jusqu'à 20 joueurs ; chaque équipe mise et répond ensemble. Un joueur qui arrive rejoint une des plus petites équipes.
 - **Vol** (réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
 - **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
 - « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.

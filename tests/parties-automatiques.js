@@ -221,6 +221,31 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
   CH.steal(v, "p1"); CH.judge(v, true);
   check(v.players[0].score === 0 && v.players[1].score === 4, "points du vol faux");
 
+  // Équipes : tout le monde placé une seule fois, tailles équilibrées, tirage vraiment varié
+  const balanced = (teams, ids) => {
+    const sizes = teams.map((t) => t.length);
+    return teams.flat().sort().join() === ids.slice().sort().join() && Math.min(...sizes) > 0 && Math.max(...sizes) - Math.min(...sizes) <= 1;
+  };
+  for (const k of CH.TEAM_COUNTS) for (let n = 0; n <= CH.MAX_PEOPLE; n++) {
+    let ids = group(n).map((p) => p.id), teams = CH.fitTeams([], ids, k);
+    if (n <= k) { check(teams.length === 0, `${k} équipes à ${n} joueurs`); continue; }
+    check(teams.length === k && balanced(teams, ids), `équipes mal réparties (${n} joueurs, ${k} équipes)`);
+    const before = JSON.stringify(teams);
+    check(JSON.stringify(CH.fitTeams(teams, ids, k)) === before, "équipes changées sans raison");
+    const more = CH.fitTeams(teams, [...ids, "new"], k);
+    check(balanced(more, [...ids, "new"]) && teams.every((t, i) => t.every((id) => more[i].includes(id))), "l'arrivée d'un joueur casse les équipes");
+    ids = ids.filter((_, i) => i !== rnd(n));
+    if (ids.length > k) check(balanced(CH.fitTeams(teams, ids, k), ids), "équipes bancales après un départ");
+  }
+  // À 5 joueurs et 2 équipes, chaque paire doit se retrouver ensemble dans 40 % des tirages
+  const draws = 20000, pairs = {}, big = [0, 0];
+  for (let i = 0; i < draws; i++) CH.drawTeams(["a", "b", "c", "d", "e"], 2).forEach((t, k) => {
+    if (t.length === 3) big[k]++;
+    t.sort().forEach((x, a) => t.slice(a + 1).forEach((y) => (pairs[x + y] = (pairs[x + y] || 0) + 1)));
+  });
+  check(Object.keys(pairs).length === 10 && Object.values(pairs).every((c) => Math.abs(c / draws - 0.4) < 0.03), "tirage des équipes déséquilibré");
+  check(Math.abs(big[0] / draws - 0.5) < 0.03, "la première équipe est favorisée");
+
   let ended = 0, ties = 0, rounds = 0;
   for (let n = 0; n < N * 3; n++) {
     try {

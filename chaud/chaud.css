@@ -41,6 +41,14 @@ p { margin: 0 0 10px; }
 .seg { display: flex; gap: 6px; }
 .seg .chip { padding: 11px 13px; }
 
+/* Équipes */
+.teams { display: grid; gap: 8px; margin-top: 14px; }
+.team { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .25); }
+.team .who { flex: 1; min-width: 0; }
+.team .who b, .team .who small { display: block; overflow-wrap: anywhere; }
+.team .who small { color: #cbb3bd; font-size: .85rem; line-height: 1.35; }
+.rank .who small.members { color: #cbb3bd; }
+
 /* Barre du haut et tableau des joueurs */
 .bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
 .bar b { flex: 1; font-size: 1.15rem; }
@@ -103,6 +111,7 @@ p { margin: 0 0 10px; }
 .rank:last-child { border: 0; }
 .rank .pos { width: 22px; text-align: center; font-weight: 800; color: #cbb3bd; }
 .rank .who { flex: 1; min-width: 0; }
+.rank .who small { display: block; line-height: 1.35; }
 .rank .who b { display: block; overflow: hidden; text-overflow: ellipsis; }
 .rank .who small { color: #fdba74; }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
