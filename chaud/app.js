@@ -38,6 +38,10 @@ const S = {
   before: null, // copie de la partie avant la dernière action, pour « Annuler »
   choice: null, // mise touchée mais pas encore validée
 };
+// Un nouveau thème arrive coché chez ceux qui jouaient avec tous les thèmes ; un choix plus précis ne bouge pas.
+const FIRST_THEMES = ["culture", "geo", "histoire", "sciences", "nature", "sport", "cine", "musique", "food", "internet", "francais", "soiree"];
+if ((S.settings.known || FIRST_THEMES).every((id) => S.settings.themes.includes(id))) S.settings.themes = ALL_THEMES.slice();
+S.settings.known = ALL_THEMES;
 S.settings.themes = S.settings.themes.filter((id) => ALL_THEMES.includes(id));
 fitTeams();
 

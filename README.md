@@ -61,7 +61,7 @@ Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 1
 - **Vol** (mode Classique, réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
 - **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
 - « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.
-- 12 thèmes, 50 sujets, 500 questions, dans [`chaud/questions.js`](chaud/questions.js) (ajoutez-en : 10 questions par sujet, de la plus facile à la plus dure). Un sujet déjà tombé ne revient pas tant qu'il en reste.
+- 14 thèmes, 109 sujets, 1 090 questions, dans [`chaud/questions.js`](chaud/questions.js) (ajoutez-en : 10 questions par sujet, de la plus facile à la plus dure). Un sujet déjà tombé ne revient pas tant qu'il en reste.
 
 ## Configurer le mode en ligne (Supabase)
 
