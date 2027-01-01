@@ -43,10 +43,19 @@ p { margin: 0 0 10px; }
 
 /* Équipes */
 .teams { display: grid; gap: 8px; margin-top: 14px; }
-.team { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .25); }
-.team .who { flex: 1; min-width: 0; }
-.team .who b, .team .who small { display: block; overflow-wrap: anywhere; }
-.team .who small { color: #cbb3bd; font-size: .85rem; line-height: 1.35; }
+.team { padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .25); }
+.team-top { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px; }
+.team-top b { flex: 1; }
+.team .chip { background: rgba(255, 255, 255, .08); overflow-wrap: anywhere; }
+.team .chip.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+.chip.picked { border-color: #fff; color: #fff; box-shadow: 0 0 0 2px #fff; }
+
+/* Joueurs déjà venus */
+.past { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.past .head { margin-bottom: 6px; }
+.past h3 { margin: 0; color: inherit; }
+.past .chips { max-height: 210px; overflow-y: auto; }
+.chip.forget { border-color: rgba(248, 113, 113, .6); color: #fca5a5; }
 .rank .who small.members { color: #cbb3bd; }
 
 /* Barre du haut et tableau des joueurs */

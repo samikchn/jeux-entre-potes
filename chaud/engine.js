@@ -50,8 +50,11 @@ const CH = (() => {
     return teams;
   }
 
-  // Garde le tirage quand un joueur arrive (il rejoint une des plus petites équipes) ou part.
-  // Retire au sort seulement si les équipes ne sont plus équilibrées.
+  const gap = (teams) => Math.max(...teams.map((t) => t.length)) - Math.min(...teams.map((t) => t.length));
+
+  // Garde les équipes quand un joueur arrive (il rejoint une des plus petites) ou part. On ne
+  // déplace quelqu'un que pour remplir une équipe vide, ou pour rééquilibrer des équipes qui
+  // l'étaient : des tailles inégales choisies à la main sont respectées.
   function fitTeams(teams, ids, count) {
     if (!teamsPossible(ids.length, count)) return [];
     if (teams.length !== count) return drawTeams(ids, count);
@@ -60,8 +63,26 @@ const CH = (() => {
       const min = Math.min(...kept.map((t) => t.length));
       pick(kept.filter((t) => t.length === min)).push(id);
     }
-    const sizes = kept.map((t) => t.length);
-    return Math.max(...sizes) - Math.min(...sizes) > 1 ? drawTeams(ids, count) : kept;
+    const wasEven = gap(teams) <= 1;
+    while (kept.some((t) => !t.length) || (wasEven && gap(kept) > 1)) {
+      const bySize = kept.slice().sort((a, b) => b.length - a.length), from = bySize[0];
+      bySize[count - 1].push(from.splice(Math.floor(Math.random() * from.length), 1)[0]);
+    }
+    return kept;
+  }
+
+  // Déplace un joueur vers l'équipe numéro `to`. null si c'est impossible (équipe vidée).
+  function movePlayer(teams, id, to) {
+    const from = teams.findIndex((t) => t.includes(id));
+    if (from < 0 || !teams[to] || from === to || teams[from].length === 1) return null;
+    return teams.map((t, i) => (i === from ? t.filter((x) => x !== id) : i === to ? [...t, id] : t));
+  }
+
+  // Échange deux joueurs d'équipes différentes.
+  function swapPlayers(teams, a, b) {
+    const ta = teams.findIndex((t) => t.includes(a)), tb = teams.findIndex((t) => t.includes(b));
+    if (ta < 0 || tb < 0 || ta === tb) return null;
+    return teams.map((t) => t.map((x) => (x === a ? b : x === b ? a : x)));
   }
 
   const isAuction = (g) => g.settings.mode === "auction";
@@ -282,7 +303,7 @@ const CH = (() => {
   }
 
   return {
-    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, ROUNDS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, newGame, attach, player, current, theme, subject, question, stealValue, taken, highest, isAuction,
+    MIN_PLAYERS, MAX_PLAYERS, MAX_PEOPLE, LEVELS, TARGETS, ROUNDS, TEAM_COUNTS, teamsPossible, drawTeams, fitTeams, movePlayer, swapPlayers, newGame, attach, player, current, theme, subject, question, stealValue, taken, highest, isAuction,
     skipSubject, bid, fold, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
   };
 })();

@@ -252,6 +252,17 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
     ids = ids.filter((_, i) => i !== rnd(n));
     if (ids.length > k) check(balanced(CH.fitTeams(teams, ids, k), ids), "équipes bancales après un départ");
   }
+  // À la main : déplacer, échanger, et garder ce choix quand quelqu'un arrive ou part
+  const hand = [["a", "b"], ["c", "d"], ["e"]];
+  check(JSON.stringify(CH.movePlayer(hand, "a", 1)) === '[["b"],["c","d","a"],["e"]]', "déplacement à la main faux");
+  check(CH.movePlayer(hand, "e", 0) === null && CH.movePlayer(hand, "a", 9) === null && CH.movePlayer(hand, "a", 0) === null, "déplacement impossible accepté");
+  check(JSON.stringify(CH.swapPlayers(hand, "a", "e")) === '[["e","b"],["c","d"],["a"]]', "échange à la main faux");
+  check(CH.swapPlayers(hand, "a", "b") === null, "échange entre coéquipiers");
+  const uneven = [["a", "b", "c", "d"], ["e"]];
+  check(JSON.stringify(CH.fitTeams(uneven, ["a", "b", "c", "d", "e"], 2)) === JSON.stringify(uneven), "équipes inégales choisies à la main défaites");
+  check(JSON.stringify(CH.fitTeams(uneven, ["a", "b", "c", "e"], 2)) === '[["a","b","c"],["e"]]', "un départ défait le choix à la main");
+  check(CH.fitTeams(uneven, ["a", "b", "c", "d"], 2).every((t) => t.length), "équipe laissée vide après un départ");
+
   // À 5 joueurs et 2 équipes, chaque paire doit se retrouver ensemble dans 40 % des tirages
   const draws = 20000, pairs = {}, big = [0, 0];
   for (let i = 0; i < draws; i++) CH.drawTeams(["a", "b", "c", "d", "e"], 2).forEach((t, k) => {

@@ -31,6 +31,9 @@ const S = {
   players: store.get("players", []),
   settings: { mode: "auction", target: 50, rounds: 15, steal: true, clock: true, teams: 0, themes: ALL_THEMES, ...store.get("settings", {}) },
   teams: store.get("teams", []), // tirage des équipes : une liste d'identifiants de joueurs par équipe
+  people: store.get("people", []), // joueurs déjà venus : [{ name, icon, hue }], du plus récent au plus ancien
+  forgetting: false, // mode « Gérer » de la liste des joueurs déjà venus
+  moving: null, // joueur touché dans les équipes, qu'on est en train de déplacer
   game: null,
   before: null, // copie de la partie avant la dernière action, pour « Annuler »
   choice: null, // mise touchée mais pas encore validée
@@ -42,6 +45,19 @@ fitTeams();
 function fitTeams() {
   S.teams = S.settings.teams ? CH.fitTeams(S.teams, S.players.map((p) => p.id), S.settings.teams) : [];
 }
+
+const MAX_REMEMBERED = 60;
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// Retient sur ce téléphone ceux qui lancent une partie, pour les rajouter d'un geste plus tard.
+function rememberPlayers() {
+  const now = S.players.map(({ name, icon, hue }) => ({ name, icon, hue }));
+  S.people = [...now, ...S.people.filter((p) => !now.some((x) => sameName(x.name, p.name)))].slice(0, MAX_REMEMBERED);
+  store.set("people", S.people);
+}
+
+// Ceux qui ont joué avant que cette liste existe.
+if (!S.people.length && store.get("seen", []).length) rememberPlayers();
 
 // Ceux qui misent : les joueurs, ou les équipes avec les prénoms de leurs membres.
 function sides() {
@@ -141,7 +157,8 @@ function setupView() {
         <input id="newname" placeholder="Prénom" aria-label="Prénom du joueur" maxlength="14" autocomplete="off" enterkeyhint="done" onkeydown="if(event.key==='Enter')A.add()">
         <button onclick="A.add()">Ajouter</button>
       </div>` : `<p class="muted">La table est pleine (${CH.MAX_PEOPLE} joueurs).</p>`}
-      ${n ? `<p class="muted" style="margin:8px 0 0">Touche un avatar pour le changer.</p>` : ""}`)}
+      ${n ? `<p class="muted" style="margin:8px 0 0">Touche un avatar pour le changer.</p>` : ""}
+      ${peopleView()}`)}
     ${card(teamsCard())}
     ${card(`
       <div class="head"><h2>Thèmes (${chosen})</h2>
@@ -170,21 +187,38 @@ function setupView() {
       <p style="margin-top:8px">Un sujet tombe : « T'es chaud à combien en… Fromages ? ». Plus la mise est haute, plus la question est dure. Un pote la lit à voix haute et le groupe juge la réponse.</p>
       <p><b>Enchères :</b> le premier annonce de 1 à 10, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul. Réussi, il gagne sa mise ; raté, il la perd, et son score peut passer sous zéro.</p>
       <p><b>Classique :</b> chacun choisit sa mise (pas deux fois la même) et répond à sa propre question. Réussi, il gagne sa mise ; raté, zéro. S'il sèche, un autre peut voler la question pour la moitié des points.</p>
-      <p>En équipes, le tirage est fait au hasard. Chaque équipe mise et répond ensemble, comme un seul joueur.</p>
+      <p>En équipes, le tirage est fait au hasard. On peut ensuite déplacer ou échanger des joueurs à la main. Chaque équipe mise et répond ensemble, comme un seul joueur.</p>
       <p style="margin:0">Aux enchères, le meilleur score après la dernière manche gagne. En classique, la partie s'arrête à la fin de la manche où quelqu'un atteint l'objectif. En cas d'égalité, les premiers se départagent en mort subite.</p></details>`)}
     <p class="center"><a href="../">Tous les jeux</a></p>`;
 }
 
+// Les joueurs déjà venus qui ne sont pas à la table : un appui pour les ajouter.
+function peopleView() {
+  const away = S.people.map((p, i) => ({ ...p, i })).filter((p) => !S.players.some((x) => sameName(x.name, p.name)));
+  if (!away.length) return "";
+  return `<div class="past"><div class="head"><h3>Déjà venus</h3>
+      <button class="link" onclick="A.manage()">${S.forgetting ? "Terminé" : "Gérer"}</button></div>
+    ${S.forgetting ? `<p class="muted">Touche un prénom pour l'effacer de la liste.</p>` : ""}
+    <div class="chips">${away.map((p) => S.forgetting
+      ? `<button class="chip forget" onclick="A.forget(${p.i})" aria-label="Oublier ${esc(p.name)}">✕ ${esc(p.name)}</button>`
+      : `<button class="chip" onclick="A.recall(${p.i})" aria-label="Ajouter ${esc(p.name)}">${p.icon} ${esc(p.name)}</button>`).join("")}</div></div>`;
+}
+
 function teamsCard() {
-  const k = S.settings.teams;
+  const k = S.settings.teams, mover = S.players.find((p) => p.id === S.moving);
   return `
     <div class="head"><h2>Équipes</h2>${S.teams.length ? `<button class="link" onclick="A.shuffleTeams()">Mélanger</button>` : ""}</div>
     <div class="seg" role="group" aria-label="Nombre d'équipes">${[0, ...CH.TEAM_COUNTS].map((c) => `
       <button class="chip ${k === c ? "on" : ""}" aria-pressed="${k === c}" aria-label="${c ? c + " équipes" : "Sans équipes"}" onclick="A.teams(${c})">${c || "Sans"}</button>`).join("")}</div>
-    ${!k ? `<p class="muted" style="margin:12px 0 0">Chacun pour soi, ou des équipes tirées au hasard.</p>` : ""}
+    ${!k ? `<p class="muted" style="margin:12px 0 0">Chacun pour soi, ou des équipes tirées au hasard, que tu peux modifier.</p>` : ""}
     ${k && !S.teams.length ? `<p class="muted" style="margin:12px 0 0">${CH.teamsPossible(S.players.length, k) ? "" : `Ajoute des joueurs : il en faut au moins ${k + 1}.`}</p>` : ""}
-    ${S.teams.length ? `<div class="teams">${sides().map((t) => `
-      <div class="team">${face(t)}<span class="who"><b>${t.name}</b><small>${names(t)}</small></span></div>`).join("")}</div>` : ""}`;
+    ${S.teams.length ? `
+      <p class="muted" style="margin:12px 0 0" aria-live="polite">${mover ? `Où va <b>${esc(mover.name)}</b> ? Choisis une équipe, ou un autre prénom pour échanger.` : "Touche un prénom pour le changer d'équipe."}</p>
+      <div class="teams">${S.teams.map((ids, i) => `
+        <div class="team"><div class="team-top">${face(TEAMS[i])}<b>${TEAMS[i].name}</b>
+          ${mover && !ids.includes(mover.id) ? `<button class="chip on" onclick="A.moveTo(${i})" aria-label="Mettre ${esc(mover.name)} chez ${TEAMS[i].name}">Mettre ici</button>` : ""}</div>
+          <div class="chips">${ids.map((id) => S.players.find((p) => p.id === id)).map((p) => `
+            <button class="chip ${p === mover ? "picked" : ""}" aria-pressed="${p === mover}" onclick="A.pickMember('${p.id}')">${p.icon} ${esc(p.name)}</button>`).join("")}</div></div>`).join("")}</div>` : ""}`;
 }
 
 const toggle = (key, label, help) => `
@@ -290,7 +324,7 @@ function endView(g) {
         <b>${pts(p.score)}</b></div>`).join("")}`)}
     <button onclick="A.start()">${inTeams(g) ? "Rejouer avec les mêmes équipes" : "Rejouer"}</button>
     ${inTeams(g) ? `<button class="secondary" onclick="A.restartMixed()">Nouvelles équipes et on rejoue</button>` : ""}
-    <button class="secondary" onclick="A.toSetup()">Changer les joueurs ou les thèmes</button>
+    <button class="secondary" onclick="A.toSetup()">${inTeams(g) ? "Changer les équipes ou les joueurs" : "Changer les joueurs ou les thèmes"}</button>
     <button class="ghost" onclick="A.undo()" ${S.before ? "" : "disabled"}>Annuler la dernière action</button>`;
 }
 
@@ -319,6 +353,7 @@ function confetti() {
 
 const saveSetup = () => {
   fitTeams();
+  S.moving = null;
   store.set("teams", S.teams);
   store.set("players", S.players);
   store.set("settings", S.settings);
@@ -328,15 +363,36 @@ const saveSetup = () => {
 // Premier élément de `list` que personne n'utilise encore.
 const free = (list, key) => list.find((x) => !S.players.some((p) => p[key] === x)) ?? list[S.players.length % list.length];
 
+// Installe quelqu'un à la table, avec son avatar habituel s'il est libre.
+function seat({ name, icon, hue }) {
+  const open = (key, value) => value !== undefined && !S.players.some((p) => p[key] === value);
+  S.players.push({
+    id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name,
+    icon: open("icon", icon) ? icon : free(FACES, "icon"), hue: open("hue", hue) ? hue : free(HUES, "hue"),
+  });
+}
+
 const A = {
   add() {
     const input = document.getElementById("newname"), name = input.value.trim();
     if (!name || S.players.length >= CH.MAX_PEOPLE) return;
-    if (S.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return toast("Ce prénom est déjà pris.");
-    S.players.push({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, icon: free(FACES, "icon"), hue: free(HUES, "hue") });
+    if (S.players.some((p) => sameName(p.name, name))) return toast("Ce prénom est déjà pris.");
+    // Un prénom déjà connu retrouve son avatar.
+    seat(S.people.find((p) => sameName(p.name, name)) || { name });
     input.value = "";
     saveSetup();
     document.getElementById("newname")?.focus();
+  },
+  recall(i) {
+    if (S.players.length >= CH.MAX_PEOPLE) return toast("La table est pleine.");
+    seat(S.people[i]);
+    saveSetup();
+  },
+  manage() { S.forgetting = !S.forgetting; render(); },
+  forget(i) {
+    S.people.splice(i, 1);
+    store.set("people", S.people);
+    render();
   },
   remove(i) { S.players.splice(i, 1); saveSetup(); },
   face(i) {
@@ -355,6 +411,23 @@ const A = {
   allThemes() { S.settings.themes = S.settings.themes.length === THEMES.length ? [] : ALL_THEMES.slice(); saveSetup(); },
   mode(id) { S.settings.mode = id; saveSetup(); },
   teams(k) { S.settings.teams = k; saveSetup(); },
+  // Premier appui : on choisit quelqu'un. Deuxième appui sur un autre : on échange leurs équipes
+  // (ou on change d'avis, si c'est un coéquipier).
+  pickMember(id) {
+    const swapped = S.moving && CH.swapPlayers(S.teams, S.moving, id);
+    if (swapped) {
+      S.teams = swapped;
+      return saveSetup();
+    }
+    S.moving = S.moving === id ? null : id;
+    render();
+  },
+  moveTo(i) {
+    const moved = S.moving && CH.movePlayer(S.teams, S.moving, i);
+    if (!moved) return toast("Garde au moins une personne par équipe.");
+    S.teams = moved;
+    saveSetup();
+  },
   shuffleTeams() { S.teams = []; saveSetup(); },
   restartMixed() { S.teams = []; saveSetup(); A.start(); },
   rounds(n) { S.settings.rounds = n; saveSetup(); },
@@ -364,6 +437,7 @@ const A = {
   start() {
     if (blocker()) return A.toSetup();
     if (S.screen === "setup" && savedGame() && !confirm("Une partie est en cours. L'abandonner et en lancer une nouvelle ?")) return;
+    rememberPlayers();
     S.game = CH.newGame(sides(), S.settings, THEMES, store.get("seen", []));
     S.before = null;
     S.choice = null;

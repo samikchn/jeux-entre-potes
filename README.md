@@ -56,7 +56,8 @@ Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 1
 
 - **Mode Enchères** (par défaut) : le premier annonce une mise, les suivants montent ou se couchent. Le dernier en course, ou celui qui dit 10, répond seul : réussi, il gagne sa mise ; raté, il la perd (le score peut passer sous zéro). Le meilleur score après 10, 15 ou 25 manches gagne.
 - **Mode Classique** : chacun choisit sa mise (une mise déjà prise est bloquée) et répond à sa propre question : réussi, il gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie.
-- **Équipes** (facultatif) : de 2 à 5 équipes tirées au hasard, jusqu'à 20 joueurs ; chaque équipe mise et répond ensemble. Un joueur qui arrive rejoint une des plus petites équipes.
+- **Équipes** (facultatif) : de 2 à 5 équipes tirées au hasard, jusqu'à 20 joueurs ; chaque équipe mise et répond ensemble. Un joueur qui arrive rejoint une des plus petites équipes, et on peut déplacer ou échanger des joueurs à la main.
+- **Déjà venus** : ceux qui ont joué restent proposés, avec leur avatar, sur le téléphone utilisé (rien n'est envoyé en ligne).
 - **Vol** (mode Classique, réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
 - **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
 - « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.
