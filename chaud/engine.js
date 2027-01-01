@@ -1,0 +1,213 @@
+// Règles de « T'es chaud ? », sans aucune interface. Les fonctions modifient `g` directement et
+// renvoient true si l'action est acceptée, false si elle n'a pas de sens à ce moment-là.
+//
+// Une manche : un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis
+// chacun répond à la question de son niveau. Réussi : on gagne sa mise. Raté : zéro.
+// Étapes : bid (mises) → question ⇄ steal (vol) → answer (réponse affichée ;
+// missed si personne n'a tenté le vol) → recap → … → end
+const CH = (() => {
+  const MIN_PLAYERS = 2, MAX_PLAYERS = 10, LEVELS = 10;
+  const TARGETS = [30, 50, 80];
+
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const subjectKey = (themeId, i) => themeId + ":" + i;
+  const player = (g, id) => g.players.find((p) => p.id === id);
+  const current = (g) => player(g, g.order[g.turn]);
+  const theme = (g) => g.themesData.find((t) => t.id === g.subject.theme);
+  const subject = (g) => theme(g).subjects[g.subject.index];
+  const question = (g) => {
+    const [q, a] = subject(g).q[g.bids[current(g).id] - 1];
+    return { q, a };
+  };
+  const stealValue = (bid) => Math.ceil(bid / 2);
+
+  // players : [{ id, name, icon, hue }] ; settings : { target, steal, themes: [ids] }
+  // seen : sujets déjà tombés dans les parties précédentes (du plus ancien au plus récent).
+  function newGame(players, settings, themesData, seen = []) {
+    if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error("nombre de joueurs invalide");
+    const themes = themesData.filter((t) => settings.themes.includes(t.id));
+    if (!themes.length) throw new Error("aucun thème choisi");
+    const g = {
+      players: players.map((p) => ({ ...p, score: 0, bidSum: 0, asked: 0, ok: 0, lost: 0, stolen: 0 })),
+      settings: { target: settings.target, steal: !!settings.steal, themes: themes.map((t) => t.id) },
+      seen: seen.slice(),
+      round: 0, phase: "bid", subject: null, order: [], turn: 0, bids: {}, thief: null, gains: {}, tie: null,
+    };
+    // Données des questions : jamais enregistrées avec la partie (voir attach).
+    attach(g, themesData);
+    startRound(g);
+    return g;
+  }
+
+  // Rebranche les questions sur une partie relue depuis une sauvegarde.
+  function attach(g, themesData) {
+    Object.defineProperty(g, "themesData", { value: themesData, enumerable: false, configurable: true });
+    return g;
+  }
+
+  // Tire un sujet pas encore vu, en changeant de thème si possible. Quand tout est vu, on
+  // oublie les plus anciens.
+  function drawSubject(g) {
+    const all = g.themesData.filter((t) => g.settings.themes.includes(t.id))
+      .flatMap((t) => t.subjects.map((_, index) => ({ theme: t.id, index })));
+    const isSeen = (s) => g.seen.includes(subjectKey(s.theme, s.index));
+    let fresh = all.filter((s) => !isSeen(s));
+    if (!fresh.length) {
+      const last = g.subject && subjectKey(g.subject.theme, g.subject.index);
+      const keys = new Set(all.map((s) => subjectKey(s.theme, s.index)));
+      g.seen = g.seen.filter((k) => !keys.has(k) || k === last);
+      fresh = all.filter((s) => !isSeen(s));
+      if (!fresh.length) fresh = all;
+    }
+    const other = fresh.filter((s) => !g.subject || s.theme !== g.subject.theme);
+    const pool = other.length ? other : fresh;
+    // On tire d'abord le thème, pour qu'un gros thème ne sorte pas plus souvent.
+    const themeId = pick([...new Set(pool.map((s) => s.theme))]);
+    g.subject = pick(pool.filter((s) => s.theme === themeId));
+    g.seen.push(subjectKey(g.subject.theme, g.subject.index));
+  }
+
+  function startRound(g) {
+    g.round++;
+    // Le premier à miser change à chaque manche. En mort subite, seuls les ex æquo jouent.
+    const ids = g.players.map((p) => p.id);
+    const shift = (g.round - 1) % ids.length;
+    const turned = ids.slice(shift).concat(ids.slice(0, shift));
+    g.order = g.tie ? turned.filter((id) => g.tie.includes(id)) : turned;
+    g.turn = 0;
+    g.bids = {};
+    g.gains = {};
+    g.thief = null;
+    g.phase = "bid";
+    drawSubject(g);
+  }
+
+  const taken = (g, level) => Object.values(g.bids).includes(level);
+
+  // Change de sujet, tant que personne n'a misé.
+  function skipSubject(g) {
+    if (g.phase !== "bid" || Object.keys(g.bids).length) return false;
+    drawSubject(g);
+    return true;
+  }
+
+  function bid(g, level) {
+    if (g.phase !== "bid" || !Number.isInteger(level) || level < 1 || level > LEVELS || taken(g, level)) return false;
+    g.bids[current(g).id] = level;
+    g.turn++;
+    if (g.turn >= g.order.length) {
+      g.turn = 0;
+      g.phase = "question";
+    }
+    return true;
+  }
+
+  function reveal(g) {
+    if (g.phase !== "question") return false;
+    g.phase = "answer";
+    return true;
+  }
+
+  // Le joueur sèche : les autres peuvent tenter de voler, avant que la réponse s'affiche.
+  function giveUp(g) {
+    if (g.phase !== "question" || !g.settings.steal) return false;
+    g.phase = "steal";
+    return true;
+  }
+
+  // id : le voleur, ou null si personne ne tente.
+  function steal(g, id) {
+    if (g.phase !== "steal") return false;
+    if (id !== null && (!player(g, id) || id === current(g).id || !canSteal(g, id))) return false;
+    g.thief = id;
+    // Personne ne tente : on montre quand même la réponse avant de passer à la suite.
+    g.phase = id === null ? "missed" : "answer";
+    return true;
+  }
+
+  // En mort subite, seuls les joueurs encore en course peuvent voler.
+  const canSteal = (g, id) => id !== current(g).id && (!g.tie || g.tie.includes(id));
+
+  // Le groupe dit si la réponse était bonne.
+  function judge(g, ok) {
+    if (g.phase !== "answer") return false;
+    settle(g, ok);
+    return true;
+  }
+
+  // Après « personne ne tente » : la réponse a été montrée, on enchaîne.
+  function acknowledge(g) {
+    if (g.phase !== "missed") return false;
+    settle(g, false);
+    return true;
+  }
+
+  function settle(g, ok) {
+    const p = current(g), stake = g.bids[p.id];
+    p.asked++;
+    p.bidSum += stake;
+    if (ok && !g.thief) {
+      p.ok++;
+      p.score += stake;
+      g.gains[p.id] = (g.gains[p.id] || 0) + stake;
+    } else {
+      p.lost += stake;
+      if (ok) {
+        const t = player(g, g.thief), value = stealValue(stake);
+        t.score += value;
+        t.stolen++;
+        g.gains[t.id] = (g.gains[t.id] || 0) + value;
+      }
+    }
+    g.thief = null;
+    g.turn++;
+    g.phase = g.turn >= g.order.length ? "recap" : "question";
+  }
+
+  const ranking = (g) => g.players.slice().sort((a, b) => b.score - a.score);
+
+  // Fin de manche : tout le monde a joué autant de fois. Une égalité en tête relance une
+  // manche de mort subite entre les ex æquo.
+  function next(g) {
+    if (g.phase !== "recap") return false;
+    const r = ranking(g), best = r[0].score;
+    if (best >= g.settings.target) {
+      const leaders = r.filter((p) => p.score === best);
+      if (leaders.length === 1) {
+        g.phase = "end";
+        return true;
+      }
+      g.tie = leaders.map((p) => p.id);
+    }
+    startRound(g);
+    return true;
+  }
+
+  // Ce que fera `next` : "end", "tie" ou "round".
+  function upcoming(g) {
+    const r = ranking(g);
+    if (r[0].score < g.settings.target) return "round";
+    return r[1] && r[1].score === r[0].score ? "tie" : "end";
+  }
+
+  // Les titres du bilan, un par joueur au maximum : { id: { icon, label, detail } }.
+  function awards(g) {
+    const out = {};
+    const give = (list, score, make) => {
+      const best = list.filter((p) => !out[p.id] && score(p) > 0).sort((a, b) => score(b) - score(a))[0];
+      if (best) out[best.id] = make(best);
+    };
+    const played = g.players.filter((p) => p.asked > 0);
+    const avg = (p) => p.bidSum / p.asked;
+    give(played, (p) => p.lost, (p) => ({ icon: "🎈", label: "Gros melon", detail: `${p.lost} pts misés pour rien` }));
+    give(g.players, (p) => p.stolen, (p) => ({ icon: "🥷", label: "Pickpocket", detail: `${p.stolen} ${p.stolen > 1 ? "questions volées" : "question volée"}` }));
+    give(played, (p) => p.ok / p.asked, (p) => ({ icon: "🎯", label: "Valeur sûre", detail: `${Math.round((p.ok / p.asked) * 100)} % de réussite` }));
+    give(played.filter((p) => avg(p) <= 5), (p) => LEVELS + 1 - avg(p), (p) => ({ icon: "🐢", label: "Petit joueur", detail: `mise moyenne ${avg(p).toFixed(1).replace(".", ",")}` }));
+    return out;
+  }
+
+  return {
+    MIN_PLAYERS, MAX_PLAYERS, LEVELS, TARGETS, newGame, attach, player, current, theme, subject, question, stealValue, taken,
+    skipSubject, bid, reveal, giveUp, steal, canSteal, judge, acknowledge, next, upcoming, ranking, awards,
+  };
+})();

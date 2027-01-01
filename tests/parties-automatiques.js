@@ -1,4 +1,4 @@
-// Parties automatiques sur les trois moteurs de jeu : cherche les plantages et les blocages.
+// Parties automatiques sur les quatre moteurs de jeu : cherche les plantages et les blocages.
 // Usage : node fuzz.js <dossier du projet> [nombre de parties]
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = process.argv[2], N = +(process.argv[3] || 300);
@@ -185,6 +185,82 @@ const note = (game, e) => { const k = game + " : " + String(e && e.stack ? e.sta
     } catch (e) { note("Undercover", e); }
   }
   console.log(`Undercover : ${ended}/${tried} parties terminées`);
+}
+
+// ---------- T'es chaud ? ----------
+{
+  const { CH, THEMES } = load("chaud/questions.js", "chaud/engine.js");
+  const check = (ok, msg) => { if (!ok) note("T'es chaud", msg); };
+  const asked = new Set();
+  let total = 0;
+  for (const t of THEMES) for (const s of t.subjects) {
+    check(s.q.length === CH.LEVELS, `« ${s.name} » n'a pas ${CH.LEVELS} questions`);
+    for (const [q, a] of s.q) {
+      total++;
+      check(q && a && q.trim() === q && a.trim() === a, `question ou réponse vide dans « ${s.name} »`);
+      check(!asked.has(s.name + q), `question en double : ${q}`);
+      asked.add(s.name + q);
+    }
+  }
+  check(new Set(THEMES.map((t) => t.id)).size === THEMES.length, "deux thèmes ont le même id");
+
+  const group = (n) => Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "J" + i }));
+  const all = THEMES.map((t) => t.id);
+
+  // Aucun sujet ne revient tant qu'il en reste
+  const nb = THEMES.reduce((s, t) => s + t.subjects.length, 0);
+  let seen = [];
+  for (let i = 0; i < nb; i++) seen = CH.newGame(group(2), { target: 50, steal: true, themes: all }, THEMES, seen).seen;
+  check(new Set(seen).size === nb, "sujets répétés trop tôt");
+
+  // Vol : la moitié des points, arrondie au-dessus
+  const v = CH.newGame(group(2), { target: 50, steal: true, themes: all }, THEMES);
+  CH.bid(v, 7); check(!CH.bid(v, 7), "deux joueurs ont la même mise"); CH.bid(v, 2);
+  check(!CH.judge(v, true), "jugement accepté avant la réponse");
+  CH.giveUp(v); check(!CH.steal(v, "p0"), "on peut se voler soi-même");
+  CH.steal(v, "p1"); CH.judge(v, true);
+  check(v.players[0].score === 0 && v.players[1].score === 4, "points du vol faux");
+
+  let ended = 0, ties = 0, rounds = 0;
+  for (let n = 0; n < N * 3; n++) {
+    try {
+      const np = 2 + rnd(9), steal = Math.random() < 0.7;
+      let g = CH.newGame(group(np), { target: pick(CH.TARGETS), steal, themes: all.filter(() => Math.random() < 0.4).concat(pick(all)) }, THEMES);
+      let steps = 0, tied = false;
+      while (g.phase !== "end" && steps++ < 20000) {
+        // Actions sans rapport avec l'étape : elles doivent être refusées ou sans danger
+        if (Math.random() < 0.05) CH.bid(g, pick([0, 11, 2.5, "3", NaN, undefined]));
+        if (Math.random() < 0.05) CH.steal(g, pick(["zz", undefined]));
+        // Fermer et rouvrir la page en pleine partie
+        if (Math.random() < 0.05) g = CH.attach(JSON.parse(JSON.stringify(g)), THEMES);
+        let ok = true;
+        if (g.phase === "bid") {
+          if (Math.random() < 0.05) CH.skipSubject(g);
+          ok = CH.bid(g, pick([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((l) => !CH.taken(g, l))));
+        } else if (g.phase === "question") {
+          const { q, a } = CH.question(g);
+          if (!q || !a) throw new Error("question introuvable");
+          ok = steal && Math.random() < 0.4 ? CH.giveUp(g) : CH.reveal(g);
+        } else if (g.phase === "steal") ok = CH.steal(g, pick([null, ...g.players.filter((p) => CH.canSteal(g, p.id)).map((p) => p.id)]));
+        else if (g.phase === "answer") ok = CH.judge(g, Math.random() < 0.5);
+        else if (g.phase === "missed") ok = CH.acknowledge(g);
+        else if (g.phase === "recap") {
+          const will = CH.upcoming(g);
+          ok = CH.next(g);
+          if ((will === "end") !== (g.phase === "end")) throw new Error("fin mal annoncée");
+          if (g.tie) tied = true;
+        } else throw new Error("étape inconnue : " + g.phase);
+        if (!ok) throw new Error("action refusée à l'étape " + g.phase);
+        for (const p of g.players) if (!Number.isInteger(p.score) || p.score < 0) throw new Error("score invalide : " + p.score);
+      }
+      if (g.phase !== "end") { note("T'es chaud", "partie sans fin (" + g.phase + ")"); continue; }
+      const r = CH.ranking(g);
+      if (r[0].score < g.settings.target || r[0].score === r[1].score) throw new Error("vainqueur invalide");
+      CH.awards(g);
+      ended++; rounds += g.round; if (tied) ties++;
+    } catch (e) { note("T'es chaud", e); }
+  }
+  console.log(`T'es chaud : ${ended}/${N * 3} parties terminées, ${(rounds / ended).toFixed(1)} manches en moyenne, ${ties} morts subites, ${total} questions`);
 }
 
 const list = Object.entries(errors).sort((a, b) => b[1] - a[1]);

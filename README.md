@@ -1,6 +1,6 @@
 # 🎲 Jeux entre potes
 
-Application web de jeux à jouer en groupe. Jeux disponibles : **Undercover**, **Loup-Garou** et **Empire IDF**.
+Application web de jeux à jouer en groupe. Jeux disponibles : **Undercover**, **Loup-Garou**, **Empire IDF** et **T'es chaud ?**.
 
 Aucune installation, aucun build : que du HTML, CSS et JavaScript.
 
@@ -50,6 +50,15 @@ La description de chaque rôle est dans le jeu (« Les règles et les rôles »)
 
 Jeu de plateau original (dans le genre des jeux de propriétés) sur les villes d'Île-de-France, en ligne dans un salon privé, avec des robots pour compléter la table. 32 cases : 21 villes en 7 départements (chacune avec son icône), 4 grandes gares parisiennes, événements, taxe, cagnotte, garde à vue et prison de Fleury-Mérogis. Enchères quand on refuse d'acheter, échanges entre joueurs, constructions (Résidence, Immeuble, Tour) sur un département complet, faillite. Mode événements (optionnel) : manif, émeutes, prix de l'essence, tweet de Trump… qui font varier loyers, prix et argent. Chaque joueur choisit son personnage (DiceBear, CC BY 4.0) ; en s'arrêtant sur une ville, on voit sa photo (Wikipédia) et son code postal. Les loyers augmentent de 20 % tous les 10 tours. Fin au nombre de tours choisi ou à la faillite (80 tours maximum).
 
+### T'es chaud ?
+
+Quiz de soirée où l'on parie sur soi-même, sur un seul téléphone, de 2 à 10 joueurs. Un sujet tombe, chacun mise de 1 à 10 (une mise déjà prise est bloquée), puis répond à une question de ce niveau. Le groupe juge : réussi, on gagne sa mise ; raté, zéro. Le premier à l'objectif (30, 50 ou 80 points) gagne, une fois la manche finie ; en cas d'égalité, mort subite.
+
+- **Vol** (réglable) : si un joueur sèche, un autre peut répondre pour la moitié des points.
+- **Chrono** (réglable) : 30 secondes par question ; il prévient, mais c'est le groupe qui tranche.
+- « Annuler » revient sur la dernière action ; la partie est enregistrée sur le téléphone et peut être reprise.
+- 12 thèmes, 50 sujets, 500 questions, dans [`chaud/questions.js`](chaud/questions.js) (ajoutez-en : 10 questions par sujet, de la plus facile à la plus dure). Un sujet déjà tombé ne revient pas tant qu'il en reste.
+
 ## Configurer le mode en ligne (Supabase)
 
 Le mode en ligne utilise uniquement le temps réel de Supabase (pas de base de données, pas de table à créer).
@@ -73,7 +82,7 @@ node tests/parties-automatiques.js . 300
 node tests/liste-salons.js .
 ```
 
-Le premier joue des centaines de parties au hasard sur les trois jeux (robots, abandons, actions invalides) et signale tout plantage ou blocage ; le second vérifie l'affichage de la liste des salons.
+Le premier joue des centaines de parties au hasard sur les quatre jeux (robots, abandons, actions invalides) et signale tout plantage ou blocage ; le second vérifie l'affichage de la liste des salons.
 
 ## Organisation du code
 
@@ -93,6 +102,12 @@ empire/
   board.js            Plateau, départements et cartes événements
   engine.js           Règles et robots, sans interface (tourne chez l'hôte)
   app.js              Interface + réseau
+chaud/
+  index.html          Page du jeu
+  questions.js        Thèmes, sujets et questions (ajoutez-en !)
+  engine.js           Règles du jeu, sans interface
+  app.js              Interface, sauvegarde de la partie
+  chaud.css           Style propre au jeu
 loup-garou/
   index.html          Page du jeu
   roles.js            Liste des rôles et composition conseillée
